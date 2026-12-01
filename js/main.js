@@ -1,0 +1,685 @@
+/* ============================================================
+ * cozy新标签页 — 核心逻辑
+ * 设计原则：所有图标均为本地生成/内置文件，零外部网络请求
+ * ============================================================ */
+
+'use strict';
+
+/* ---------- 内置搜索引擎（图标全部本地） ---------- */
+const ENGINES = [
+  { id: 'baidu',      name: '百度',        icon: 'icons/engines/baidu.svg',            url: 'https://www.baidu.com/s?wd=%s' },
+  { id: 'google',     name: 'Google',      icon: 'icons/engines/google.svg',           url: 'https://www.google.com/search?q=%s' },
+  { id: 'bing',       name: 'Bing',        icon: 'icons/engines/bing.svg',             url: 'https://www.bing.com/search?q=%s' },
+  { id: 'duckduckgo', name: 'DuckDuckGo',  icon: 'icons/engines/duckduckgo.svg',       url: 'https://duckduckgo.com/?q=%s' },
+  { id: 'sogou',      name: '搜狗',        icon: 'icons/engines/sogou.svg',            url: 'https://www.sogou.com/web?query=%s' },
+  { id: 'so360',      name: '360搜索',     icon: 'icons/engines/so360.svg',            url: 'https://www.so.com/s?q=%s' },
+  { id: 'yandex',     name: 'Yandex',      icon: 'icons/engines/yandex.svg',           url: 'https://yandex.com/search/?text=%s' },
+  { id: 'yahoo',      name: 'Yahoo',       icon: 'icons/engines/yahoo.svg',            url: 'https://search.yahoo.com/search?p=%s' },
+  { id: 'brave',      name: 'Brave',       icon: 'icons/engines/brave.svg',            url: 'https://search.brave.com/search?q=%s' },
+  { id: 'bilibili',   name: '哔哩哔哩',    icon: 'icons/engines/bilibili.svg',         url: 'https://search.bilibili.com/all?keyword=%s' },
+  // 学术检索
+  { id: 'scholar-google', name: 'Google学术', icon: 'icons/engines/scholar-google.svg', url: 'https://scholar.google.com/scholar?q=%s' },
+  { id: 'xueshu-baidu',   name: '百度学术',   icon: 'icons/engines/xueshu-baidu.svg',   url: 'https://xueshu.baidu.com/s?wd=%s' },
+  { id: 'semantic-scholar', name: 'Semantic Scholar', icon: 'icons/engines/semantic-scholar.svg', url: 'https://www.semanticscholar.org/search?q=%s' },
+  { id: 'arxiv',      name: 'arXiv',       icon: 'icons/engines/arxiv.svg',            url: 'https://arxiv.org/search/?query=%s&searchtype=all' },
+  { id: 'cnki',       name: '知网',        icon: 'icons/engines/cnki.svg',             url: 'https://kns.cnki.net/kns8s/defaultresult/index?kw=%s' },
+  { id: 'pubmed',     name: 'PubMed',      icon: 'icons/engines/pubmed.svg',           url: 'https://pubmed.ncbi.nlm.nih.gov/?term=%s' }
+];
+
+/* ---------- 配置读写 ---------- */
+const STORE_KEY = 'qingyan_newtab_config';
+const DEFAULT_CONFIG = {
+  engineId: 'baidu',
+  showBookmarks: true,
+  bookmarkFolderId: 'all'  // 默认展示全部书签，避免书签栏为空时看不到内容
+};
+
+function loadConfig(cb) {
+  if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+    chrome.storage.local.get(STORE_KEY, data => {
+      const raw = data[STORE_KEY] || {};
+      // 兼容旧版本字段 showSites
+      if (raw.showBookmarks === undefined && raw.showSites !== undefined) raw.showBookmarks = raw.showSites;
+      cb(Object.assign({}, DEFAULT_CONFIG, raw));
+    });
+  } else {
+    try {
+      const raw = localStorage.getItem(STORE_KEY);
+      cb(Object.assign({}, DEFAULT_CONFIG, raw ? JSON.parse(raw) : {}));
+    } catch (e) { cb(Object.assign({}, DEFAULT_CONFIG)); }
+  }
+}
+
+function saveConfig(cfg, cb) {
+  if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+    chrome.storage.local.set({ [STORE_KEY]: cfg }, cb);
+  } else {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(cfg)); } catch (e) {}
+    cb && cb();
+  }
+}
+
+let config = Object.assign({}, DEFAULT_CONFIG);
+let bookmarkFolders = [];   // 缓存书签文件夹列表
+
+/* ---------- DOM 引用 ---------- */
+const $ = id => document.getElementById(id);
+const engineIcon   = $('engineIcon');
+const enginesBox   = $('engines');
+const enginePrev   = $('enginePrev');
+const engineNext   = $('engineNext');
+const searchForm   = $('searchForm');
+const searchInput  = $('searchInput');
+const sitesGrid    = $('sitesGrid');
+const sitesSection = $('sitesSection');
+const bookmarksEmpty = $('bookmarksEmpty');
+const bookmarksTitle = $('bookmarksTitle');
+
+/* ---------- 当前引擎 ---------- */
+function currentEngine() {
+  return ENGINES.find(e => e.id === config.engineId) || ENGINES[0];
+}
+
+function renderEngineSelector() {
+  const activeId = config.engineId;
+  enginesBox.innerHTML = '';
+  ENGINES.forEach(engine => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'engine-chip' + (engine.id === activeId ? ' active' : '');
+    btn.title = engine.name;
+    btn.setAttribute('role', 'tab');
+    btn.setAttribute('aria-selected', engine.id === activeId ? 'true' : 'false');
+    btn.innerHTML =
+      '<img src="' + engine.icon + '" alt="' + engine.name + '">' +
+      '<span>' + engine.name + '</span>';
+    btn.addEventListener('click', () => {
+      config.engineId = engine.id;
+      saveConfig(config);
+      // 只更新选中态，不重建整个列表（避免滚动位置丢失）
+      enginesBox.querySelectorAll('.engine-chip').forEach(el => {
+        const on = el === btn;
+        el.classList.toggle('active', on);
+        el.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      updateEngineIcon();
+      updateEngineNav();
+      searchInput.focus();
+    });
+    enginesBox.appendChild(btn);
+  });
+  // 让当前引擎滚动到可见区域
+  const active = enginesBox.querySelector('.engine-chip.active');
+  if (active) centerChip(active, false);
+  updateEngineNav();
+}
+
+/* ---------- 引擎栏：左右翻页 ---------- */
+function scrollAmount() {
+  // 每次翻动约一屏的 80%，保证有重叠、不跳页
+  return Math.max(enginesBox.clientWidth * 0.8, 160);
+}
+
+function updateEngineNav() {
+  const max = enginesBox.scrollWidth - enginesBox.clientWidth;
+  const left = enginesBox.scrollLeft;
+  enginePrev.disabled = left <= 1;
+  engineNext.disabled = left >= max - 1;
+}
+
+function centerChip(chip, smooth) {
+  if (!chip) return;
+  const target = chip.offsetLeft - (enginesBox.clientWidth - chip.offsetWidth) / 2;
+  enginesBox.scrollTo({
+    left: Math.max(0, target),
+    behavior: smooth ? 'smooth' : 'auto'
+  });
+}
+
+function pageEngines(dir) {
+  enginesBox.scrollBy({ left: dir * scrollAmount(), behavior: 'smooth' });
+  // 兜底：平滑滚动期间 scroll 事件在个别环境不可靠，滚动后主动刷新按钮状态
+  setTimeout(updateEngineNav, 450);
+}
+
+enginePrev.addEventListener('click', () => pageEngines(-1));
+engineNext.addEventListener('click', () => pageEngines(1));
+enginesBox.addEventListener('scroll', updateEngineNav, { passive: true });
+window.addEventListener('resize', updateEngineNav);
+
+function updateEngineIcon() {
+  engineIcon.src = currentEngine().icon;
+  engineIcon.alt = currentEngine().name;
+  searchInput.placeholder = '用 ' + currentEngine().name + ' 搜索，或粘贴网址直接访问';
+}
+
+/* ---------- 名言名句（公开 API + 离线兜底） ---------- */
+const FALLBACK_QUOTES = [
+  { text: '读万卷书，行万里路。', from: '董其昌' },
+  { text: '海内存知己，天涯若比邻。', from: '王勃' },
+  { text: '长风破浪会有时，直挂云帆济沧海。', from: '李白' },
+  { text: '书山有路勤为径，学海无涯苦作舟。', from: '韩愈' },
+  { text: '路漫漫其修远兮，吾将上下而求索。', from: '屈原' },
+  { text: '不积跬步，无以至千里。', from: '荀子' },
+  { text: '知之者不如好之者，好之者不如乐之者。', from: '孔子' },
+  { text: '宝剑锋从磨砺出，梅花香自苦寒来。', from: '《警世贤文》' }
+];
+
+function renderQuote(text, from) {
+  const t = $('quoteText'), f = $('quoteFrom');
+  if (t) t.textContent = text;
+  if (f) f.textContent = from ? '—— ' + from : '';
+}
+
+function showFallbackQuote() {
+  const q = FALLBACK_QUOTES[Math.floor(Math.random() * FALLBACK_QUOTES.length)];
+  renderQuote(q.text, q.from);
+}
+
+let quoteLoading = false;
+function loadQuote() {
+  if (quoteLoading || typeof fetch !== 'function') { showFallbackQuote(); return; }
+  quoteLoading = true;
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = setTimeout(() => { if (controller) controller.abort(); }, 6000);
+  fetch('https://v1.hitokoto.cn/?encode=json&c=i', {
+    cache: 'no-store',
+    signal: controller ? controller.signal : undefined
+  })
+    .then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+    .then(d => {
+      const text = d && d.hitokoto;
+      if (!text) throw new Error('empty');
+      let from = '';
+      if (d.from_who && d.from) from = d.from_who + ' · ' + d.from;
+      else if (d.from_who) from = d.from_who;
+      else if (d.from) from = d.from;
+      renderQuote(text, from);
+    })
+    .catch(() => showFallbackQuote())
+    .finally(() => { clearTimeout(timer); quoteLoading = false; });
+}
+
+/* ---------- 搜索逻辑 ---------- */
+function isURL(text) {
+  const t = text.trim();
+  if (/^https?:\/\//i.test(t)) return t;
+  if (/^localhost(:\d+)?(\/|$)/i.test(t)) return 'http://' + t;
+  if (/^[^\s]+\.[^\s]{2,}(\/|$|\?|#)/.test(t) && !/^\d+\.\d+/.test(t)) return 'https://' + t;
+  return null;
+}
+
+function doSearch(e) {
+  if (e) e.preventDefault();
+  const q = searchInput.value.trim();
+  if (!q) return;
+  const url = isURL(q) || currentEngine().url.replace('%s', encodeURIComponent(q));
+  window.location.href = url;
+}
+
+/* ---------- 书签读取 ---------- */
+function getBookmarkTree(cb) {
+  if (typeof chrome !== 'undefined' && chrome.bookmarks && chrome.bookmarks.getTree) {
+    chrome.bookmarks.getTree(tree => cb(tree && tree[0] ? tree[0] : null));
+  } else {
+    cb(null);   // 非扩展环境（预览）无书签
+  }
+}
+
+/* 收集所有文件夹（供设置下拉使用）：返回 [{id,name,depth}] */
+function collectFolders(root) {
+  const out = [];
+  function walk(node, depth) {
+    const children = node.children || [];
+    children.forEach(child => {
+      if (child.url) return; // 跳过书签项
+      out.push({ id: child.id, name: child.title || child.name || '(未命名)', depth: depth });
+      walk(child, depth + 1);
+    });
+  }
+  if (root) walk(root, 0);
+  return out;
+}
+
+/* 查找文件夹节点 + 其从根出发的完整层级路径 */
+function findFolderWithPath(node, folderId, path) {
+  path = path || [];
+  if (!node) return null;
+  if (node.id === folderId) return { node: node, path: path.slice() };
+  for (const c of (node.children || [])) {
+    if (c.url) continue; // 跳过书签项
+    const nextPath = path.concat(c.title || c.name || '(未命名)');
+    // 根的直接子文件夹（书签栏/其他书签/移动书签）作为第一级
+    const r = findFolderWithPath(c, folderId, nextPath);
+    if (r) return r;
+  }
+  return null;
+}
+
+/* 取指定文件夹下的所有书签（含子文件夹）——仅用于诊断计数 */
+function getBookmarksInFolder(root, folderId) {
+  if (!root) return [];
+  const hit = folderId === 'all'
+    ? { node: root, path: [] }
+    : findFolderWithPath(root, folderId, []);
+  if (!hit) return [];
+  const out = [];
+  (function walk(node) {
+    (node.children || []).forEach(c => {
+      if (c.url) out.push(c);
+      else walk(c);
+    });
+  })(hit.node);
+  return out;
+}
+
+/* 构建分组：每个含书签的文件夹一个 group，path 为完整层级（面包屑） */
+function buildBookmarkGroups(root, folderId) {
+  if (!root) return [];
+  const hit = folderId === 'all'
+    ? { node: root, path: [] }
+    : findFolderWithPath(root, folderId, []);
+  if (!hit) return [];
+
+  const groups = [];
+
+  function addBookmarks(node, path) {
+    const items = (node.children || []).filter(c => c.url).map(c => ({
+      id: c.id,
+      name: c.title || c.name || c.url,
+      url: c.url
+      // 图标不取自书签节点（BookmarkTreeNode 无 favicon 字段），
+      // 而是用 Chrome 扩展内置 /_favicon/ 服务按 url 现场获取（本地缓存，不联网）
+    }));
+    if (items.length) {
+      groups.push({ path: path.slice(), bookmarks: items });
+    }
+  }
+
+  // 目标文件夹自身的直接书签
+  addBookmarks(hit.node, hit.path);
+  // 递归子文件夹，携带完整层级路径
+  (function walk(node, path) {
+    (node.children || []).forEach(c => {
+      if (c.url) return;
+      const childPath = path.concat(c.title || c.name || '(未命名)');
+      addBookmarks(c, childPath);
+      walk(c, childPath);
+    });
+  })(hit.node, hit.path);
+
+  return groups;
+}
+
+/* 用 Chrome 内置 favicon 服务构造图标 URL（读取浏览器图标缓存，不联网） */
+function faviconURL(u) {
+  try {
+    if (typeof chrome === 'undefined' || !chrome.runtime || !chrome.runtime.getURL) return '';
+    const url = new URL(chrome.runtime.getURL('/_favicon/'));
+    url.searchParams.set('pageUrl', u);
+    url.searchParams.set('size', '32');
+    return url.toString();
+  } catch (e) {
+    return '';
+  }
+}
+
+/* 生成单个条目的图标元素
+ * 默认显示站点名称首字母（无图标 / 图标加载失败时保留）；
+ * 真实图标（Chrome 本地缓存 /_favicon/）加载成功后清空字母、透明底展示图标，
+ * 不改写任何站点图标的配色。
+ */
+function makeIconEl(site) {
+  const span = document.createElement('span');
+  span.className = 'site-icon';
+  const host = (function () { try { return new URL(site.url).hostname.replace(/^www\./, ''); } catch (e) { return ''; } })();
+  const letter = (site.name || host || '?').charAt(0).toUpperCase();
+
+  // 先放置首字母；图标加载失败时它就是最终显示
+  span.textContent = letter;
+
+  const iconUrl = site.url ? faviconURL(site.url) : '';
+  if (iconUrl) {
+    const img = document.createElement('img');
+    img.className = 'site-favicon';
+    img.alt = '';
+    img.addEventListener('load', () => {
+      span.textContent = '';
+      span.classList.add('has-favicon');
+      span.appendChild(img);
+    }, { once: true });
+    // error 时不做任何处理，保留首字母
+    img.src = iconUrl;
+  }
+  return span;
+}
+
+/* ---------- 渲染书签目录树 ----------
+ * 基于每个分组的完整 path 在渲染期构建目录树，不改书签数据：
+ *  - 一级目录（路径第一段）作为顶层分组，默认展开；
+ *  - 二级及更深层级显示为可点击文件夹，默认全部展开以显示所有书签，
+ *    点击可手动收起，再次点击展开；
+ *  - 展开/收起状态在本次会话内保持，兼容重新渲染。
+ */
+let collapsedFolders = new Set();  // 手动收起过的深层文件夹 path（默认全展开）
+let collapsedGroups = new Set();   // 手动收起过的一级分组 path
+
+function buildBookmarkTree(groups) {
+  const rootMap = new Map();
+  (groups || []).forEach(g => {
+    const segs = (g.path && g.path.length) ? g.path.slice() : ['(根目录)'];
+    let map = rootMap;
+    let node = null;
+    const cur = [];
+    segs.forEach(seg => {
+      cur.push(seg);
+      if (!map.has(seg)) {
+        map.set(seg, { name: seg, path: cur.slice(), map: new Map(), children: [], bookmarks: [] });
+      }
+      node = map.get(seg);
+      map = node.map;
+    });
+    if (node) node.bookmarks = node.bookmarks.concat(g.bookmarks || []);
+  });
+  function finish(map) {
+    return Array.from(map.values()).map(n => {
+      n.children = finish(n.map);
+      delete n.map;
+      return n;
+    });
+  }
+  return finish(rootMap);
+}
+
+function nodeKey(node) { return node.path.join(' / '); }
+
+function countBookmarks(node) {
+  let n = node.bookmarks.length;
+  node.children.forEach(c => { n += countBookmarks(c); });
+  return n;
+}
+
+function makeSitesGrid(bookmarks) {
+  const grid = document.createElement('div');
+  grid.className = 'sites-grid';
+  (bookmarks || []).forEach(site => {
+    const a = document.createElement('a');
+    a.className = 'site-item';
+    a.href = site.url;
+    a.title = site.name + '\n' + site.url;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.appendChild(makeIconEl(site));
+    const name = document.createElement('span');
+    name.className = 'site-name';
+    name.textContent = site.name;
+    a.appendChild(name);
+    grid.appendChild(a);
+  });
+  return grid;
+}
+
+/* 给标题绑定展开/收起：点击时读 body.hidden 判定当前状态并翻转 */
+function bindToggle(head, arrow, body, onToggle) {
+  function apply(open) {
+    body.hidden = !open;
+    head.classList.toggle('open', open);
+    if (arrow) arrow.textContent = open ? '▾' : '▸';
+  }
+  head.addEventListener('click', () => {
+    const open = body.hidden;
+    apply(open);
+    onToggle(open);
+  });
+  head.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); head.click(); }
+  });
+  return apply;
+}
+
+/* 二级及更深文件夹：默认展开，可手动收起 */
+function makeFolderEl(node, level) {
+  const wrap = document.createElement('div');
+  wrap.className = 'bm-folder';
+  wrap.style.marginLeft = ((level - 1) * 16) + 'px';
+
+  const key = nodeKey(node);
+  const open0 = !collapsedFolders.has(key);
+
+  const head = document.createElement('div');
+  head.className = 'bm-folder-head' + (open0 ? ' open' : '');
+  head.setAttribute('role', 'button');
+  head.tabIndex = 0;
+  head.title = node.path.join(' / ');
+
+  const arrow = document.createElement('span');
+  arrow.className = 'bm-folder-arrow';
+  arrow.textContent = open0 ? '▾' : '▸';
+
+  const label = document.createElement('span');
+  label.className = 'bm-folder-label';
+  label.textContent = node.name;
+
+  const cnt = document.createElement('span');
+  cnt.className = 'bm-group-count';
+  cnt.textContent = countBookmarks(node);
+
+  head.appendChild(arrow);
+  head.appendChild(label);
+  head.appendChild(cnt);
+
+  const body = document.createElement('div');
+  body.className = 'bm-folder-body';
+  if (node.bookmarks.length) body.appendChild(makeSitesGrid(node.bookmarks));
+  node.children.forEach(c => body.appendChild(makeFolderEl(c, level + 1)));
+
+  bindToggle(head, arrow, body, open => {
+    if (open) collapsedFolders.delete(key); else collapsedFolders.add(key);
+  });
+  body.hidden = !open0;
+
+  wrap.appendChild(head);
+  wrap.appendChild(body);
+  return wrap;
+}
+
+function renderBookmarks(groups) {
+  sitesGrid.innerHTML = '';
+  const tree = buildBookmarkTree(groups);
+  let total = 0;
+  tree.forEach(n => { total += countBookmarks(n); });
+
+  tree.forEach(node => {
+    const key = nodeKey(node);
+    const open0 = !collapsedGroups.has(key);
+
+    const block = document.createElement('div');
+    block.className = 'bm-group';
+
+    const head = document.createElement('div');
+    head.className = 'bm-group-title' + (open0 ? ' open' : '');
+    head.setAttribute('role', 'button');
+    head.tabIndex = 0;
+    head.title = node.path.join(' / ');
+
+    const arrow = document.createElement('span');
+    arrow.className = 'bm-folder-arrow';
+    arrow.textContent = open0 ? '▾' : '▸';
+
+    const crumb = document.createElement('span');
+    crumb.className = 'bm-crumb';
+    crumb.textContent = node.name;
+
+    const count = document.createElement('span');
+    count.className = 'bm-group-count';
+    count.textContent = countBookmarks(node);
+
+    head.appendChild(arrow);
+    head.appendChild(crumb);
+    head.appendChild(count);
+    block.appendChild(head);
+
+    const body = document.createElement('div');
+    body.className = 'bm-group-body';
+    if (node.bookmarks.length) body.appendChild(makeSitesGrid(node.bookmarks));
+    node.children.forEach(c => body.appendChild(makeFolderEl(c, 1)));
+
+    bindToggle(head, arrow, body, open => {
+      if (open) collapsedGroups.delete(key); else collapsedGroups.add(key);
+    });
+    body.hidden = !open0;
+
+    block.appendChild(body);
+    sitesGrid.appendChild(block);
+  });
+
+  bookmarksEmpty.hidden = total > 0;
+}
+
+function loadAndRenderBookmarks() {
+  // --- 诊断 1：书签权限未生效（改过 manifest 后必须重新加载扩展）---
+  if (typeof chrome === 'undefined' || !chrome.bookmarks || !chrome.bookmarks.getTree) {
+    bookmarksTitle.textContent = '书签';
+    sitesGrid.innerHTML = '';
+    bookmarksEmpty.hidden = false;
+    bookmarksEmpty.innerHTML =
+      '<strong>书签权限未生效</strong><br>' +
+      '请打开 <code>chrome://extensions</code> → 找到「cozy新标签页」→ 点击<strong>重新加载</strong>，<br>' +
+      '然后重新打开一个新标签页。';
+    return;
+  }
+
+  getBookmarkTree(root => {
+    bookmarkFolders = collectFolders(root);
+    const allList = getBookmarksInFolder(root, 'all');
+
+    // --- 诊断 2：Chrome 里根本没有书签 ---
+    if (!root || allList.length === 0) {
+      bookmarksTitle.textContent = '书签';
+      sitesGrid.innerHTML = '';
+      bookmarksEmpty.hidden = false;
+      bookmarksEmpty.innerHTML = 'Chrome 中还没有任何书签 · 点击「管理书签」添加';
+      return;
+    }
+
+    let folders = buildBookmarkGroups(root, config.bookmarkFolderId);
+    let list = getBookmarksInFolder(root, config.bookmarkFolderId);
+
+    // --- 诊断 3：选中的文件夹为空 → 自动回退到"全部书签" ---
+    if (list.length === 0 && config.bookmarkFolderId !== 'all') {
+      config.bookmarkFolderId = 'all';
+      saveConfig(config);
+      folders = buildBookmarkGroups(root, 'all');
+      list = allList;
+    }
+
+    // 标题带上书签数量，便于确认读取成功
+    if (config.bookmarkFolderId === 'all') {
+      bookmarksTitle.textContent = '全部书签 · ' + list.length;
+    } else {
+      const f = bookmarkFolders.find(x => x.id === config.bookmarkFolderId);
+      bookmarksTitle.textContent = (f ? f.name : '书签') + ' · ' + list.length;
+    }
+    renderBookmarks(folders);
+  });
+}
+
+/* ---------- 设置面板 ---------- */
+const settingsModal = $('settingsModal');
+
+function openSettings() {
+  const sel = $('defaultEngineSelect');
+  sel.innerHTML = ENGINES.map(e =>
+    '<option value="' + e.id + '"' + (e.id === config.engineId ? ' selected' : '') + '>' + e.name + '</option>'
+  ).join('');
+  $('showSitesCheck').checked = config.showBookmarks;
+
+  getBookmarkTree(root => {
+    bookmarkFolders = collectFolders(root);
+    const fsel = $('bookmarkFolderSelect');
+    let html = '<option value="all"' + (config.bookmarkFolderId === 'all' ? ' selected' : '') + '>全部书签</option>';
+    bookmarkFolders.forEach(f => {
+      const indent = f.depth > 0 ? '　'.repeat(f.depth) + '└ ' : '';
+      html += '<option value="' + f.id + '"' + (f.id === config.bookmarkFolderId ? ' selected' : '') + '>' +
+              escapeHtml(indent + f.name) + '</option>';
+    });
+    fsel.innerHTML = html;
+    settingsModal.hidden = false;
+  });
+}
+
+function closeSettings() { settingsModal.hidden = true; }
+
+/* ---------- 工具 ---------- */
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+}
+function escapeAttr(s) { return escapeHtml(s); }
+
+/* ---------- 事件绑定 ---------- */
+if ($('quote')) $('quote').addEventListener('click', loadQuote);
+searchForm.addEventListener('submit', doSearch);
+$('clearBtn').addEventListener('click', () => { searchInput.value = ''; searchInput.focus(); });
+$('settingsBtn').addEventListener('click', openSettings);
+$('closeSettings').addEventListener('click', closeSettings);
+settingsModal.addEventListener('click', e => { if (e.target === settingsModal) closeSettings(); });
+
+$('manageBookmarksBtn').addEventListener('click', () => {
+  if (typeof chrome !== 'undefined' && chrome.tabs) {
+    chrome.tabs.create({ url: 'chrome://bookmarks/' });
+  } else {
+    window.open('chrome://bookmarks/');
+  }
+});
+
+$('saveSettings').addEventListener('click', () => {
+  config.engineId = $('defaultEngineSelect').value;
+  config.showBookmarks = $('showSitesCheck').checked;
+  config.bookmarkFolderId = $('bookmarkFolderSelect').value;
+  saveConfig(config, () => {
+    renderEngineSelector();
+    updateEngineIcon();
+    applyVisibility();
+    loadAndRenderBookmarks();
+    closeSettings();
+  });
+});
+
+$('resetSettings').addEventListener('click', () => {
+  config = Object.assign({}, DEFAULT_CONFIG);
+  saveConfig(config, () => {
+    openSettings();
+    renderEngineSelector();
+    updateEngineIcon();
+    applyVisibility();
+    loadAndRenderBookmarks();
+  });
+});
+
+function applyVisibility() {
+  sitesSection.hidden = !config.showBookmarks;
+}
+
+/* 键盘：/ 聚焦搜索框，Esc 在搜索框时清空 */
+document.addEventListener('keydown', e => {
+  if (settingsModal.hidden === false) {
+    if (e.key === 'Escape') closeSettings();
+    return;
+  }
+  if (e.key === '/' && document.activeElement !== searchInput) {
+    e.preventDefault();
+    searchInput.focus();
+  } else if (e.key === 'Escape' && document.activeElement === searchInput) {
+    searchInput.value = '';
+  }
+});
+
+/* ---------- 初始化 ---------- */
+loadConfig(cfg => {
+  config = cfg;
+  renderEngineSelector();
+  updateEngineIcon();
+  applyVisibility();
+  loadAndRenderBookmarks();
+});
+loadQuote();

@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "cozy新标签页",
+  "version": "1.0.1",
+  "description": "极简黑白新标签页：搜索引擎、名言名句与书签管理。书签与图标本地读取，名言来自公开 API（离线时自动回退内置语录）。",
+  "chrome_url_overrides": {
+    "newtab": "newtab.html"
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "permissions": ["storage", "bookmarks", "favicon"],
+  "host_permissions": ["https://v1.hitokoto.cn/*"]
+}
