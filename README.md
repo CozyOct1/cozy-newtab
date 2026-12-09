@@ -1,123 +1,74 @@
-# cozy新标签页
+# cozy 新标签页
 
-极简的 Chrome 新标签页扩展。纯白背景、黑白配色，只保留真正需要的东西：搜索、名言、书签。
+极简黑白的 Chrome 新标签页扩展。搜索、每日一句和书签集中在同一页，支持日常浏览与学术检索。
 
-**已上架 [Chrome Web Store](https://chrome.google.com/webstore/detail/cozy新标签页)**
+[Chrome 应用商店](https://chromewebstore.google.com/detail/cozy%E6%96%B0%E6%A0%87%E7%AD%BE%E9%A1%B5/ecehefjefjhemmodcagbkijiffjnnhfg) · [版本记录](CHANGELOG.md)
 
-![主界面](store-assets/store-screenshot-1.jpg)
+![cozy 新标签页主界面，展示搜索框、语录与书签](store-assets/store-screenshot-1.jpg)
 
----
+## 快速开始
 
-## 特性
+在 [Chrome 应用商店](https://chromewebstore.google.com/detail/cozy%E6%96%B0%E6%A0%87%E7%AD%BE%E9%A1%B5/ecehefjefjhemmodcagbkijiffjnnhfg) 点击「添加至 Chrome」，然后打开一个新标签页。
 
-### 搜索
-
-内置 16 个搜索引擎，覆盖日常搜索与学术检索两类场景。单行左右翻页切换，选中即用；数字键 `1`–`9` 可快速切换前 9 个引擎。
-
-搜索框会自动判断输入内容：如果看起来是网址就直接访问，否则交给搜索引擎。`node.js`、`react.js` 这类技术词不会被误判成域名。
-
-### 名言
-
-顶部每日一句名言名句，点击即可换一句。数据来自公开的一言 API，断网或请求失败时自动回退到内置语录，不会开天窗。结果缓存 24 小时，新标签页秒显。
-
-### 书签
-
-把你自己的书签按文件夹层级清晰呈现，默认全部展开，可手动收起（收起状态会跨标签页保留）。站点图标优先使用浏览器已缓存的真实 favicon，没有图标时显示首字母。
-
-支持按名称或网址即时筛选书签，命中片段会高亮标出。
-
-### 多语言
-
-界面支持简体中文、繁体中文、English、日本語四种语言。首次使用会按本机语言自动初始化，也可以在设置面板里随时切换或改回「跟随系统」。
-
-### 极简与隐私
-
-- 纯白背景、黑白配色，没有广告、推荐或干扰元素
-- 除名言 API 外零联网请求，所有图标与资源全部本地
-- 书签与站点图标只在本地读取，不上传、不存储到任何服务器
-- 偏好设置仅保存在本地 `chrome.storage`
-
----
-
-## 安装
-
-**从 Chrome 商店安装**：搜索 `cozy新标签页`，点击「添加至 Chrome」。
-
-**本地加载开发版**：
+截至 2026 年 12 月 9 日，商店显示 1.0.1，仓库的扩展清单为 2.0.0。要体验下文的多语言、书签筛选和快捷键，请在 Chrome 加载仓库源码。
 
 ```bash
-git clone git@github.com:CozyOct1/cozy-newtab.git
+git clone https://github.com/CozyOct1/cozy-newtab.git
 ```
 
-打开 `chrome://extensions` → 开启右上角「开发者模式」→「加载已解压的扩展程序」→ 选择仓库目录。
+在 Chrome 打开 `chrome://extensions`，开启「开发者模式」，选择「加载已解压的扩展程序」，再选中刚克隆的 `cozy-newtab` 目录。打开新标签页即可使用。
 
----
+## 使用说明
 
-## 开发
+- **搜索**：内置 16 个日常及学术搜索引擎，可横向翻页或按 `1`–`9` 切换前 9 个引擎。输入网址会直接访问，`node.js`、`react.js` 等技术词会按关键词搜索。
+- **名言**：点击顶部语录换一句。语录来自一言 API，缓存 24 小时，断网或请求失败时使用内置语录。
+- **书签**：按文件夹展示，默认展开并记住收起状态。按名称或网址即时筛选，匹配片段会高亮。图标来自 Chrome 本地缓存，缺少图标时显示首字母。
+- **语言**：支持简体中文、繁体中文、英语、日语。首次使用跟随本机语言，可在设置中切换或改回跟随系统。
 
-纯静态扩展，无构建步骤、无第三方依赖。用任意静态服务器即可预览：
+### 权限与隐私
 
-```bash
-python3 -m http.server 3000
-# 打开 http://localhost:3000/newtab.html
-```
-
-项目结构：
-
-```
-manifest.json      扩展清单（MV3）
-newtab.html        页面结构
-js/main.js         全部逻辑：i18n / 搜索 / 名言 / 书签 / 存储
-css/style.css      样式（纯黑白灰阶）
-icons/             图标与搜索引擎图标（全部本地 SVG）
-store-assets/      商店上架素材（不打进扩展包）
-release.sh         一键发布脚本
-CHANGELOG.md       版本记录
-```
-
-### 权限说明
+界面采用本地资源，无广告和推荐。扩展会后台请求语录。主动搜索或打开网站时，Chrome 会访问所选站点。
 
 | 权限 | 用途 |
 | --- | --- |
-| `storage` | 保存本地偏好设置（默认引擎、显示书签、书签文件夹、界面语言、折叠状态） |
-| `bookmarks` | 在新标签页本地读取并分组展示用户书签 |
-| `favicon` | 通过浏览器本地图标缓存显示站点图标，不联网抓取 |
-| `host_permissions: v1.hitokoto.cn` | 仅用于获取名言内容，请求不含任何用户数据 |
+| `storage` | 将默认引擎、书签可见性、折叠状态和语言等偏好保存在本机 |
+| `bookmarks` | 在本地读取、分组和筛选书签 |
+| `favicon` | 显示 Chrome 本地缓存中的网站图标 |
+| `https://v1.hitokoto.cn/*` | 获取语录，请求中没有书签或偏好数据 |
 
----
+书签、图标和本地偏好由浏览器保管。
 
-## 发布
+## 开发与发布
+
+扩展使用静态 HTML、CSS 和 JavaScript，无构建步骤。在仓库根目录运行静态服务器可预览界面。
 
 ```bash
-./release.sh <版本号> "<变更说明>"            # 真实发布
-./release.sh 2.0.0 "新增某某功能" --dry-run   # 演练，不实际执行
+python3 -m http.server 3000
 ```
 
-脚本依次完成：源码校验 → 递增 manifest 版本 → 更新 CHANGELOG → 打包 zip → 校验包完整性 → Git 提交打标推送 → 同步文档。
+打开 [本地预览](http://localhost:3000/newtab.html)。验证实际书签和扩展权限时，在 Chrome 以解压模式加载后打开新标签页。
 
-变更说明支持多行，每行渲染为一条 CHANGELOG 记录：
+[发布脚本](release.sh) 校验源码、递增清单版本、更新版本记录、生成并校验 ZIP，然后提交、打标签并推送 GitHub，最后同步版本记录到工作区。正式发布依赖脚本中的维护工作区路径，ZIP 由维护者上传至 Chrome 开发者后台。可先运行演练。
 
 ```bash
-./release.sh 2.0.1 "修复书签筛选计数不同步
+bash release.sh 2.0.1 "修复书签筛选计数不同步
 新增日文界面文案
-优化引擎切换动画"
+优化引擎切换动画" --dry-run
 ```
 
-版本遵循 [语义化版本](https://semver.org/lang/zh-CN/)：MAJOR 重大变更 / MINOR 新增功能 / PATCH 修复微调。
+版本号应高于清单版本并遵循 [语义化版本](https://semver.org/lang/zh-CN/)。首发功能和 2.0.0 的多语言、搜索、书签及无障碍更新见 [完整版本记录](CHANGELOG.md#版本历史)。
 
----
+## 项目结构
 
-## 版本记录
-
-完整记录见 [CHANGELOG.md](CHANGELOG.md)。
-
-| 版本 | 说明 |
+| 路径 | 用途 |
 | --- | --- |
-| 2.0.0 | 多语言界面与本机语言自动初始化；书签筛选、折叠状态持久化；霓虹渐变品牌图标；搜索判定修复；性能与无障碍优化 |
-| 1.0.0 | 首发基线：搜索引擎、名言、书签分组 |
+| [`manifest.json`](manifest.json) | Manifest V3 清单、版本和权限 |
+| [`newtab.html`](newtab.html)、[`css/style.css`](css/style.css) | 页面结构、布局和样式 |
+| [`js/main.js`](js/main.js) | 搜索、语录、书签、语言与偏好存储 |
+| [`icons/`](icons/) | 扩展图标与本地搜索引擎图标 |
+| [`store-assets/`](store-assets/) | 商店截图和宣传图，独立于扩展包 |
+| [`release.sh`](release.sh)、[`CHANGELOG.md`](CHANGELOG.md) | 发布脚本和版本记录 |
 
----
-
-## 许可
+## 使用范围
 
 仅供个人使用与学习。
