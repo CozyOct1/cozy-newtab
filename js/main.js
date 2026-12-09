@@ -203,6 +203,7 @@ function saveConfig(cfg, cb) {
 
 let config = Object.assign({}, DEFAULT_CONFIG);
 let bookmarkFolders = [];   // 缓存书签文件夹列表
+let bookmarkTitleBase = ''; // 标题前缀（全部书签 / 文件夹名），供筛选时重算计数
 
 /* ---------- DOM 引用 ---------- */
 const $ = id => document.getElementById(id);
@@ -817,6 +818,9 @@ function renderBookmarks(groups) {
   let total = 0;
   tree.forEach(n => { total += countBookmarks(n); });
 
+  // 筛选时标题计数需同步为过滤后的数量，否则与实际显示不符
+  if (bookmarkTitleBase) bookmarksTitle.textContent = bookmarkTitleBase + ' · ' + total;
+
   tree.forEach(node => {
     const key = nodeKey(node);
     const open0 = !collapsedGroups.has(key);
@@ -903,11 +907,12 @@ function loadAndRenderBookmarks() {
 
     // 标题带上书签数量，便于确认读取成功
     if (config.bookmarkFolderId === 'all') {
-      bookmarksTitle.textContent = t('allBookmarks') + ' · ' + list.length;
+      bookmarkTitleBase = t('allBookmarks');
     } else {
       const f = bookmarkFolders.find(x => x.id === config.bookmarkFolderId);
-      bookmarksTitle.textContent = (f ? f.name : t('bookmarks')) + ' · ' + list.length;
+      bookmarkTitleBase = (f ? f.name : t('bookmarks'));
     }
+    bookmarksTitle.textContent = bookmarkTitleBase + ' · ' + list.length;
     renderBookmarks(folders);
   });
 }

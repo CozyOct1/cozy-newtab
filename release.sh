@@ -122,7 +122,13 @@ import re, sys
 p, ver, desc, date = sys.argv[1:5]
 s = open(p, encoding='utf-8').read()
 s = re.sub(r'(\| 当前版本 \| `)[^`]+(` \|)', r'\g<1>'+ver+r'\g<2>', s, count=1)
-entry = f'### {ver} — {date}\n\n- {desc}\n\n'
+# 支持多行说明：每行一个要点，渲染为独立 bullet；单行时行为与原先一致
+lines = [ln.strip() for ln in desc.splitlines() if ln.strip()]
+if len(lines) > 1:
+    body = '\n'.join('- ' + ln for ln in lines)
+else:
+    body = '- ' + lines[0] if lines else '- （无变更说明）'
+entry = f'### {ver} — {date}\n\n{body}\n\n'
 marker = '## 版本历史\n\n'
 if marker not in s:
     sys.exit('CHANGELOG 缺少「## 版本历史」标记')
@@ -181,16 +187,18 @@ fi
 # 6. Git 提交与打标签
 echo; echo "[6/7] Git 提交与打标签..."
 cd "$PROJECT_DIR"
+# 提交信息与标签用首行摘要，避免多行说明污染 git 元信息
+SUMMARY=$(printf '%s\n' "$DESC" | sed -n '1p')
 if $DRY_RUN; then
   echo "  [演练] git add -A"
-  echo "  [演练] git commit -m 'release: v$VERSION $DESC'"
-  echo "  [演练] git tag -a v$VERSION -m '$DESC'"
+  echo "  [演练] git commit -m 'release: v$VERSION $SUMMARY'"
+  echo "  [演练] git tag -a v$VERSION -m '$SUMMARY'"
   echo "  [演练] git push origin main"
   echo "  [演练] git push origin v$VERSION"
 else
   git add -A
-  git commit -m "release: v$VERSION $DESC"
-  git tag -a "v$VERSION" -m "$DESC"
+  git commit -m "release: v$VERSION $SUMMARY"
+  git tag -a "v$VERSION" -m "$SUMMARY"
   git push origin main
   git push origin "v$VERSION"
   echo "  已提交、打标签并推送到 GitHub"

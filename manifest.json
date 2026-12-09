@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "cozy新标签页",
-  "version": "1.3.0",
-  "description": "极简黑白新标签页：搜索引擎、名言名句与书签管理。书签与图标本地读取，名言来自公开 API（离线时自动回退内置语录）。",
+  "version": "2.0.0",
+  "description": "极简新标签页：多引擎搜索、名言名句与书签管理。界面支持四种语言，可随本机语言自动切换。书签与图标本地读取，不上传数据。",
   "chrome_url_overrides": {
     "newtab": "newtab.html"
   },
