@@ -43,38 +43,29 @@
 - 极简黑白配色、纯白背景；界面本身无外部资源请求
 - 设置持久化（默认引擎、书签显示开关）
 
-## 固定维护流程（每次更新按此顺序执行）
+## 一键发布流程（2026-12-09 起，推荐）
 
-1. 在 `cozy-newtab/` 目录内修改源码（HTML / CSS / JS / 图标）
-2. 按 SemVer 递增 `manifest.json` 的 `version`
-3. 在本文件顶部追加新版本条目，并更新「当前版本」
-4. 校验：`node --check js/main.js`、HTML 标签配对、JS 依赖 class 全覆盖、图标文件存在
-5. 重新打包为 `cozy-newtab-v<版本号>.zip`（`manifest.json` 必须在包根目录）
-6. 校验 zip 完整性、包名版本与 manifest 版本一致，再交付上传
-
-## 打包命令（在工作区根目录执行）
+权威源码在 **WSL** 的 `~/projects/cozy-newtab/`，工作区的 `cozy-newtab/` 是同步镜像。日常开发与发布都在 WSL 项目内完成。
 
 ```bash
-python -c "
-import os, zipfile, json
-src='cozy-newtab'; ver=json.load(open(src+'/manifest.json'))['version']
-out='cozy-newtab-v'+ver+'.zip'
-if os.path.exists(out): os.remove(out)
-files=[]
-for root,dirs,names in os.walk(src):
-    dirs[:]=[d for d in dirs if d not in ('.git','__MACOSX')]
-    for n in names:
-        if n in ('.DS_Store','Thumbs.db') or n.endswith('.tmp') or n.startswith('_preview'): continue
-        full=os.path.join(root,n); arc=os.path.relpath(full,src).replace(os.sep,'/'); files.append((full,arc))
-files.sort(key=lambda x:x[1])
-with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED,compresslevel=9) as z:
-    for full,arc in files: z.write(full,arc)
-z=zipfile.ZipFile(out)
-assert z.testzip() is None and 'manifest.json' in z.namelist()
-print(out, len(files),'files', os.path.getsize(out),'bytes', 'ver', ver)
-z.close()
-"
+cd ~/projects/cozy-newtab
+./release.sh <版本号> "<变更说明>"           # 一键发布
+./release.sh 1.1.0 "新增深色模式" --dry-run  # 先演练，不实际执行
 ```
+
+脚本自动完成 7 步：① 源码校验（manifest / HTML 标签配对 / 图标 / 资源引用 / `node --check`）→ ② 递增 `manifest.json` 版本 → ③ 更新 CHANGELOG（追加条目 + 当前版本）→ ④ 打包 `cozy-newtab-v<版本>.zip`（自动排除 CHANGELOG / release.sh / .git 等开发文件）→ ⑤ 校验 zip 完整性 + 版本一致性 → ⑥ Git 提交 + 打 tag + 推送 GitHub → ⑦ 同步 CHANGELOG 到工作区。`--dry-run` 可先演练全流程。
+
+打包产物固定输出到工作区根目录（如 `cozy-newtab-v1.0.2.zip`），`manifest.json` 在包根目录，可直接上传 Chrome 开发者后台。
+
+## 手动维护流程（脚本不可用时的兜底）
+
+1. 在 `~/projects/cozy-newtab/` 内修改源码（HTML / CSS / JS / 图标）
+2. 按 SemVer 递增 `manifest.json` 的 `version`
+3. 在 CHANGELOG.md 顶部追加新版本条目，并更新「当前版本」
+4. 校验：`node --check js/main.js`、HTML 标签配对、图标文件存在
+5. 在 WSL 项目目录打包（排除 CHANGELOG / release.sh / .git / __MACOSX / .DS_Store / *.tmp / _preview*），`manifest.json` 必须在包根目录，输出到工作区根目录
+6. 校验 zip 完整性、包名版本与 manifest 版本一致，再交付上传
+7. 同步 CHANGELOG 与 manifest 到工作区 `cozy-newtab/` 镜像
 
 ## 上架商店备注
 
