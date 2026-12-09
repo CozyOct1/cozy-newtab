@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>cozy新标签页</title>
+  <title data-i18n="appName">cozy新标签页</title>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -12,7 +12,8 @@
   <div class="page">
     <!-- 顶部：设置 -->
     <header class="topbar">
-      <button class="icon-btn" id="settingsBtn" title="设置" aria-label="设置">
+      <button class="icon-btn" id="settingsBtn" title="设置" aria-label="设置"
+              data-i18n-title="settings" data-i18n-aria="settings">
         <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.61-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.5.5 0 0 0-.61.22L2.74 8.84a.5.5 0 0 0 .12.64l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.14.24.43.34.69.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.25.42.5.42h3.84c.25 0 .45-.18.5-.42l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.26.12.55.02.69-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg>
       </button>
     </header>
@@ -20,45 +21,52 @@
     <!-- 主体 -->
     <main class="main">
       <!-- 名言名句：在线 API，失败时用内置兜底 -->
-      <div class="quote" id="quote" role="button" tabindex="0" aria-label="换一句名言" title="点击换一句">
-        <p class="quote-text" id="quoteText">读万卷书，行万里路。</p>
-        <p class="quote-from" id="quoteFrom">—— 董其昌</p>
+      <div class="quote" id="quote" role="button" tabindex="0" aria-label="换一句名言" title="点击换一句"
+           data-i18n-aria="changeQuote" data-i18n-title="clickForQuote">
+        <p class="quote-text" id="quoteText" data-i18n="quoteDefault">读万卷书，行万里路。</p>
+        <p class="quote-from" id="quoteFrom" data-i18n="quoteDefaultFrom">—— 董其昌</p>
       </div>
 
       <!-- 搜索框 -->
       <div class="search-wrap">
         <form class="search-box" id="searchForm" autocomplete="off">
-          <img class="engine-icon" id="engineIcon" src="" alt="引擎">
+          <img class="engine-icon" id="engineIcon" src="" alt="引擎" data-i18n-alt="engineAlt">
           <input type="text" id="searchInput" class="search-input"
-                 placeholder="输入关键词搜索，或粘贴网址直接访问" autocomplete="off" autofocus>
-          <button type="button" class="clear-btn" id="clearBtn" title="清空" aria-label="清空">
+                 placeholder="输入关键词搜索，或粘贴网址直接访问" autocomplete="off" autofocus
+                 data-i18n-ph="searchPlaceholder">
+          <button type="button" class="clear-btn" id="clearBtn" title="清空" aria-label="清空"
+                  data-i18n-title="clear" data-i18n-aria="clear">
             <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
           </button>
-          <button type="submit" class="search-btn" title="搜索" aria-label="搜索">
+          <button type="submit" class="search-btn" title="搜索" aria-label="搜索"
+                  data-i18n-title="search" data-i18n-aria="search">
             <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
           </button>
         </form>
 
         <!-- 搜索引擎切换：单行，左右箭头翻页 -->
         <div class="engine-carousel">
-          <button type="button" class="engine-nav" id="enginePrev" aria-label="上一组搜索引擎" title="上一组">‹</button>
-          <div class="engines" id="engines" role="tablist" aria-label="搜索引擎"></div>
-          <button type="button" class="engine-nav" id="engineNext" aria-label="下一组搜索引擎" title="下一组">›</button>
+          <button type="button" class="engine-nav" id="enginePrev" aria-label="上一组搜索引擎" title="上一组"
+                  data-i18n-aria="prevEngines" data-i18n-title="prevGroup">‹</button>
+          <div class="engines" id="engines" role="tablist" aria-label="搜索引擎" data-i18n-aria="engines"></div>
+          <button type="button" class="engine-nav" id="engineNext" aria-label="下一组搜索引擎" title="下一组"
+                  data-i18n-aria="nextEngines" data-i18n-title="nextGroup">›</button>
         </div>
       </div>
 
       <!-- 书签 -->
       <section class="sites-section" id="sitesSection">
         <div class="section-title">
-          <span id="bookmarksTitle">书签</span>
+          <span id="bookmarksTitle" data-i18n="bookmarks">书签</span>
           <div class="section-actions">
             <input type="search" id="bookmarkFilter" class="bookmark-filter"
-                   placeholder="筛选书签" aria-label="筛选书签" autocomplete="off">
-            <button class="text-btn" id="manageBookmarksBtn">管理书签</button>
+                   placeholder="筛选书签" aria-label="筛选书签" autocomplete="off"
+                   data-i18n-ph="filterBookmarks" data-i18n-aria="filterBookmarks">
+            <button class="text-btn" id="manageBookmarksBtn" data-i18n="manageBookmarks">管理书签</button>
           </div>
         </div>
         <div class="bookmark-groups" id="sitesGrid"></div>
-        <div class="bookmarks-empty" id="bookmarksEmpty" hidden>
+        <div class="bookmarks-empty" id="bookmarksEmpty" hidden data-i18n-html="bookmarksEmptyHint">
           该文件夹下暂无书签 · 点击右上角「管理书签」添加
         </div>
       </section>
@@ -69,29 +77,39 @@
   <div class="modal-mask" id="settingsModal" hidden>
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
       <div class="modal-head">
-        <h2 id="settingsTitle">设置</h2>
-        <button class="icon-btn" id="closeSettings" aria-label="关闭">
+        <h2 id="settingsTitle" data-i18n="settings">设置</h2>
+        <button class="icon-btn" id="closeSettings" aria-label="关闭" data-i18n-aria="close">
           <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
         </button>
       </div>
       <div class="modal-body">
         <label class="field">
-          <span>默认搜索引擎</span>
+          <span data-i18n="language">语言</span>
+          <select id="languageSelect">
+            <option value="auto" data-i18n="followSystem">跟随系统</option>
+            <option value="zh-CN">简体中文</option>
+            <option value="zh-TW">繁體中文</option>
+            <option value="en">English</option>
+            <option value="ja">日本語</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="defaultEngine">默认搜索引擎</span>
           <select id="defaultEngineSelect"></select>
         </label>
         <label class="field checkbox-field">
           <input type="checkbox" id="showSitesCheck">
-          <span>显示书签</span>
+          <span data-i18n="showBookmarks">显示书签</span>
         </label>
         <label class="field">
-          <span>书签文件夹</span>
+          <span data-i18n="bookmarkFolder">书签文件夹</span>
           <select id="bookmarkFolderSelect"></select>
-          <small>选择要在新标签页展示的书签文件夹（含子文件夹）。</small>
+          <small data-i18n="folderHint">选择要在新标签页展示的书签文件夹（含子文件夹）。</small>
         </label>
       </div>
       <div class="modal-foot">
-        <button class="btn ghost" id="resetSettings">恢复默认</button>
-        <button class="btn primary" id="saveSettings">保存</button>
+        <button class="btn ghost" id="resetSettings" data-i18n="reset">恢复默认</button>
+        <button class="btn primary" id="saveSettings" data-i18n="save">保存</button>
       </div>
     </div>
   </div>

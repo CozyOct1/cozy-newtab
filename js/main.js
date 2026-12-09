@@ -5,6 +5,139 @@
 
 'use strict';
 
+/* ---------- 多语言（i18n） ----------
+ * 使用自建轻量字典，不引入 _locales / default_locale：
+ * - manifest 与 zip 结构保持不变
+ * - 支持运行时切换，且静态预览环境同样可用
+ * - 不新增任何联网点（名言 API 仍是唯一联网点）
+ */
+const SUPPORTED_LANGS = ['auto', 'zh-CN', 'zh-TW', 'en', 'ja'];
+
+const I18N = {
+  'zh-CN': {
+    appName: 'cozy新标签页', settings: '设置', close: '关闭',
+    changeQuote: '换一句名言', clickForQuote: '点击换一句',
+    quoteDefault: '读万卷书，行万里路。', quoteDefaultFrom: '—— 董其昌',
+    engineAlt: '引擎', searchPlaceholder: '输入关键词搜索，或粘贴网址直接访问',
+    searchWith: '用 {name} 搜索，或粘贴网址直接访问',
+    clear: '清空', search: '搜索',
+    prevEngines: '上一组搜索引擎', nextEngines: '下一组搜索引擎',
+    prevGroup: '上一组', nextGroup: '下一组', engines: '搜索引擎',
+    bookmarks: '书签', filterBookmarks: '筛选书签', manageBookmarks: '管理书签',
+    bookmarksEmptyHint: '该文件夹下暂无书签 · 点击右上角「管理书签」添加',
+    defaultEngine: '默认搜索引擎', showBookmarks: '显示书签', bookmarkFolder: '书签文件夹',
+    folderHint: '选择要在新标签页展示的书签文件夹（含子文件夹）。',
+    allBookmarks: '全部书签', reset: '恢复默认', save: '保存',
+    unnamed: '(未命名)', rootFolder: '(根目录)', noMatch: '没有匹配的书签',
+    permErrorTitle: '书签权限未生效',
+    permErrorBody: '请打开 <code>chrome://extensions</code> → 找到「cozy新标签页」→ 点击<strong>重新加载</strong>，<br>然后重新打开一个新标签页。',
+    noChromeBookmarks: 'Chrome 中还没有任何书签 · 点击「管理书签」添加',
+    language: '语言', followSystem: '跟随系统'
+  },
+  'zh-TW': {
+    appName: 'cozy新標籤頁', settings: '設定', close: '關閉',
+    changeQuote: '換一句名言', clickForQuote: '點擊換一句',
+    quoteDefault: '讀萬卷書，行萬里路。', quoteDefaultFrom: '—— 董其昌',
+    engineAlt: '引擎', searchPlaceholder: '輸入關鍵字搜尋，或貼上網址直接造訪',
+    searchWith: '用 {name} 搜尋，或貼上網址直接造訪',
+    clear: '清空', search: '搜尋',
+    prevEngines: '上一組搜尋引擎', nextEngines: '下一組搜尋引擎',
+    prevGroup: '上一組', nextGroup: '下一組', engines: '搜尋引擎',
+    bookmarks: '書籤', filterBookmarks: '篩選書籤', manageBookmarks: '管理書籤',
+    bookmarksEmptyHint: '該資料夾下暫無書籤 · 點擊右上角「管理書籤」新增',
+    defaultEngine: '預設搜尋引擎', showBookmarks: '顯示書籤', bookmarkFolder: '書籤資料夾',
+    folderHint: '選擇要在新標籤頁顯示的書籤資料夾（含子資料夾）。',
+    allBookmarks: '全部書籤', reset: '恢復預設', save: '儲存',
+    unnamed: '(未命名)', rootFolder: '(根目錄)', noMatch: '沒有符合的書籤',
+    permErrorTitle: '書籤權限未生效',
+    permErrorBody: '請開啟 <code>chrome://extensions</code> → 找到「cozy新標籤頁」→ 點擊<strong>重新載入</strong>，<br>然後重新開啟一個新標籤頁。',
+    noChromeBookmarks: 'Chrome 中還沒有任何書籤 · 點擊「管理書籤」新增',
+    language: '語言', followSystem: '跟隨系統'
+  },
+  'en': {
+    appName: 'cozy New Tab', settings: 'Settings', close: 'Close',
+    changeQuote: 'Another quote', clickForQuote: 'Click for another',
+    quoteDefault: 'The world is a book, and those who do not travel read only one page.', quoteDefaultFrom: '',
+    engineAlt: 'Engine', searchPlaceholder: 'Search or paste a URL',
+    searchWith: 'Search with {name} or paste a URL',
+    clear: 'Clear', search: 'Search',
+    prevEngines: 'Previous search engines', nextEngines: 'Next search engines',
+    prevGroup: 'Previous', nextGroup: 'Next', engines: 'Search engines',
+    bookmarks: 'Bookmarks', filterBookmarks: 'Filter bookmarks', manageBookmarks: 'Manage bookmarks',
+    bookmarksEmptyHint: 'No bookmarks here · Click "Manage bookmarks" to add',
+    defaultEngine: 'Default search engine', showBookmarks: 'Show bookmarks', bookmarkFolder: 'Bookmarks folder',
+    folderHint: 'Choose which bookmarks folder to show (including subfolders).',
+    allBookmarks: 'All bookmarks', reset: 'Reset to default', save: 'Save',
+    unnamed: '(Untitled)', rootFolder: '(Root)', noMatch: 'No matching bookmarks',
+    permErrorTitle: 'Bookmark permission inactive',
+    permErrorBody: 'Open <code>chrome://extensions</code> → find "cozy New Tab" → click <strong>Reload</strong>,<br>then open a new tab again.',
+    noChromeBookmarks: 'No bookmarks in Chrome yet · Click "Manage bookmarks" to add',
+    language: 'Language', followSystem: 'Follow system'
+  },
+  'ja': {
+    appName: 'cozy新しいタブ', settings: '設定', close: '閉じる',
+    changeQuote: '別の名言', clickForQuote: 'クリックで変更',
+    quoteDefault: '読万巻書、行万里路。', quoteDefaultFrom: '—— 董其昌',
+    engineAlt: 'エンジン', searchPlaceholder: 'キーワード検索またはURL入力',
+    searchWith: '{name} で検索、またはURLを入力',
+    clear: 'クリア', search: '検索',
+    prevEngines: '前の検索エンジン', nextEngines: '次の検索エンジン',
+    prevGroup: '前へ', nextGroup: '次へ', engines: '検索エンジン',
+    bookmarks: 'ブックマーク', filterBookmarks: 'ブックマークを絞り込む', manageBookmarks: 'ブックマーク管理',
+    bookmarksEmptyHint: 'ブックマークがありません · 「ブックマーク管理」から追加',
+    defaultEngine: '既定の検索エンジン', showBookmarks: 'ブックマークを表示', bookmarkFolder: 'ブックマークフォルダ',
+    folderHint: '新規タブに表示するブックマークフォルダを選択（サブフォルダ含む）。',
+    allBookmarks: 'すべてのブックマーク', reset: '既定値に戻す', save: '保存',
+    unnamed: '(無題)', rootFolder: '(ルート)', noMatch: '一致するブックマークなし',
+    permErrorTitle: 'ブックマーク権限が無効です',
+    permErrorBody: '<code>chrome://extensions</code> を開き、「cozy新しいタブ」→ <strong>再読み込み</strong> をクリックし、<br>新しいタブを開き直してください。',
+    noChromeBookmarks: 'Chrome にブックマークがありません · 「ブックマーク管理」から追加',
+    language: '言語', followSystem: 'システムに従う'
+  }
+};
+
+/* 将 BCP-47 / Chrome UI 语言码归一到支持的语言；未支持语言回退英文 */
+function resolveLang(code) {
+  const s = String(code || '').toLowerCase().replace(/_/g, '-');
+  if (!s) return 'en';
+  if (s.indexOf('zh') === 0) {
+    return /^zh-(tw|hk|mo)/.test(s) ? 'zh-TW' : 'zh-CN';
+  }
+  if (s.indexOf('en') === 0) return 'en';
+  if (s.indexOf('ja') === 0) return 'ja';
+  return 'en';
+}
+
+/* 优先取浏览器界面语言（比 navigator.language 更贴近用户设置） */
+function detectUILang() {
+  let raw = '';
+  try {
+    if (typeof chrome !== 'undefined' && chrome.i18n && chrome.i18n.getUILanguage) {
+      raw = chrome.i18n.getUILanguage() || '';
+    }
+  } catch (e) {}
+  if (!raw && typeof navigator !== 'undefined') {
+    raw = navigator.language || (navigator.languages && navigator.languages[0]) || '';
+  }
+  return resolveLang(raw);
+}
+
+function currentLang(cfg) {
+  const c = cfg || config;
+  if (!c || !c.lang || c.lang === 'auto') return detectUILang();
+  return SUPPORTED_LANGS.indexOf(c.lang) > 0 ? c.lang : detectUILang();
+}
+
+/* t(key) 取当前语言文案；t(key, vars) 支持 {name} 占位符替换 */
+function t(key, vars, lang) {
+  const dict = I18N[lang || currentLang()] || I18N['zh-CN'];
+  let s = dict[key];
+  if (s === undefined) s = I18N['zh-CN'][key];
+  if (s === undefined) return key;
+  if (vars) Object.keys(vars).forEach(k => { s = s.split('{' + k + '}').join(vars[k]); });
+  return s;
+}
+
 /* ---------- 内置搜索引擎（图标全部本地） ---------- */
 const ENGINES = [
   { id: 'baidu',      name: '百度',        icon: 'icons/engines/baidu.svg',            url: 'https://www.baidu.com/s?wd=%s' },
@@ -33,15 +166,18 @@ const DEFAULT_CONFIG = {
   showBookmarks: true,
   bookmarkFolderId: 'all',  // 默认展示全部书签，避免书签栏为空时看不到内容
   collapsedGroups: [],      // 手动收起的一级分组 path（默认全展开）
-  collapsedFolders: []      // 手动收起的深层文件夹 path（默认全展开）
+  collapsedFolders: [],     // 手动收起的深层文件夹 path（默认全展开）
+  lang: 'auto'              // auto=跟随本机语言；已有用户配置缺此字段时自动按本机语言初始化
 };
 
 /* 归一化配置：兼容旧字段 showSites，并修补新增字段的缺失/异常值 */
 function normalizeConfig(raw) {
   const cfg = Object.assign({}, DEFAULT_CONFIG, raw || {});
-  if (cfg.showBookmarks === undefined && raw && raw.showSites !== undefined) cfg.showBookmarks = raw.showSites;
+  // 旧字段 showSites 须在默认值覆盖前判定，否则老用户设置会被 DEFAULT_CONFIG 吞掉
+  if (raw && raw.showSites !== undefined && raw.showBookmarks === undefined) cfg.showBookmarks = raw.showSites;
   if (!Array.isArray(cfg.collapsedGroups)) cfg.collapsedGroups = [];
   if (!Array.isArray(cfg.collapsedFolders)) cfg.collapsedFolders = [];
+  if (SUPPORTED_LANGS.indexOf(cfg.lang) < 0) cfg.lang = 'auto';
   return cfg;
 }
 
@@ -81,7 +217,7 @@ const sitesSection = $('sitesSection');
 const bookmarksEmpty = $('bookmarksEmpty');
 const bookmarksTitle = $('bookmarksTitle');
 const bookmarkFilter = $('bookmarkFilter');
-const bookmarkEmptyInitialHtml = bookmarksEmpty.innerHTML;
+let bookmarkEmptyInitialHtml = bookmarksEmpty.innerHTML;
 
 /* ---------- 当前引擎 ---------- */
 function currentEngine() {
@@ -149,7 +285,7 @@ window.addEventListener('resize', updateEngineNav);
 function updateEngineIcon() {
   engineIcon.src = currentEngine().icon;
   engineIcon.alt = currentEngine().name;
-  searchInput.placeholder = '用 ' + currentEngine().name + ' 搜索，或粘贴网址直接访问';
+  searchInput.placeholder = t('searchWith', { name: currentEngine().name });
 }
 
 /* 按 id 切换引擎：只更新选中态，不重建列表（避免滚动位置丢失）
@@ -174,25 +310,54 @@ function selectEngineById(id, scroll) {
 /* 独立缓存键：不改动 qingyan_newtab_config，避免影响用户既有设置 */
 const QUOTE_CACHE_KEY = 'qingyan_newtab_quote_cache';
 
-const FALLBACK_QUOTES = [
-  { text: '读万卷书，行万里路。', from: '董其昌' },
-  { text: '海内存知己，天涯若比邻。', from: '王勃' },
-  { text: '长风破浪会有时，直挂云帆济沧海。', from: '李白' },
-  { text: '书山有路勤为径，学海无涯苦作舟。', from: '韩愈' },
-  { text: '路漫漫其修远兮，吾将上下而求索。', from: '屈原' },
-  { text: '不积跬步，无以至千里。', from: '荀子' },
-  { text: '知之者不如好之者，好之者不如乐之者。', from: '孔子' },
-  { text: '宝剑锋从磨砺出，梅花香自苦寒来。', from: '《警世贤文》' }
-];
+/* 内置语录按语言分组：
+ * 简体中文仍走在线 API；其余语言纯本地，避免返回简体造成简繁混杂，也不新增联网点。 */
+const FALLBACK_QUOTES = {
+  'zh-CN': [
+    { text: '读万卷书，行万里路。', from: '董其昌' },
+    { text: '海内存知己，天涯若比邻。', from: '王勃' },
+    { text: '长风破浪会有时，直挂云帆济沧海。', from: '李白' },
+    { text: '书山有路勤为径，学海无涯苦作舟。', from: '韩愈' },
+    { text: '路漫漫其修远兮，吾将上下而求索。', from: '屈原' },
+    { text: '不积跬步，无以至千里。', from: '荀子' },
+    { text: '知之者不如好之者，好之者不如乐之者。', from: '孔子' },
+    { text: '宝剑锋从磨砺出，梅花香自苦寒来。', from: '《警世贤文》' }
+  ],
+  'zh-TW': [
+    { text: '讀萬卷書，行萬里路。', from: '董其昌' },
+    { text: '海內存知己，天涯若比鄰。', from: '王勃' },
+    { text: '長風破浪會有時，直掛雲帆濟滄海。', from: '李白' },
+    { text: '書山有路勤為徑，學海無涯苦作舟。', from: '韓愈' },
+    { text: '路漫漫其修遠兮，吾將上下而求索。', from: '屈原' },
+    { text: '不積跬步，無以至千里。', from: '荀子' }
+  ],
+  'en': [
+    { text: 'The world is a book, and those who do not travel read only one page.', from: 'Saint Augustine' },
+    { text: 'Life is what happens when you are busy making other plans.', from: 'John Lennon' },
+    { text: 'The only way to do great work is to love what you do.', from: 'Steve Jobs' },
+    { text: 'Simplicity is the ultimate sophistication.', from: 'Leonardo da Vinci' },
+    { text: 'Stay hungry, stay foolish.', from: 'Steve Jobs' },
+    { text: 'Knowledge is power.', from: 'Francis Bacon' }
+  ],
+  'ja': [
+    { text: '読万巻書、行万里路。', from: '董其昌' },
+    { text: '海内存知己、天涯若比隣。', from: '王勃' },
+    { text: '長風破浪会有時、直掛雲帆済滄海。', from: '李白' },
+    { text: '書山有路勤為径、学海無涯苦作舟。', from: '韓愈' },
+    { text: '千里の道も一歩から。', from: '老子' },
+    { text: '継続は力なり。', from: 'ことわざ' }
+  ]
+};
 
 function renderQuote(text, from) {
-  const t = $('quoteText'), f = $('quoteFrom');
-  if (t) t.textContent = text;
-  if (f) f.textContent = from ? '—— ' + from : '';
+  const te = $('quoteText'), fe = $('quoteFrom');
+  if (te) te.textContent = text;
+  if (fe) fe.textContent = from ? '—— ' + from : '';
 }
 
 function showFallbackQuote() {
-  const q = FALLBACK_QUOTES[Math.floor(Math.random() * FALLBACK_QUOTES.length)];
+  const list = FALLBACK_QUOTES[currentLang()] || FALLBACK_QUOTES['zh-CN'];
+  const q = list[Math.floor(Math.random() * list.length)];
   renderQuote(q.text, q.from);
 }
 
@@ -208,7 +373,7 @@ function readQuoteCache(cb) {
 }
 
 function writeQuoteCache(text, from) {
-  const value = { text: text, from: from || '', ts: Date.now() };
+  const value = { text: text, from: from || '', ts: Date.now(), lang: currentLang() };
   if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
     chrome.storage.local.set({ [QUOTE_CACHE_KEY]: value });
   } else {
@@ -222,6 +387,9 @@ let quoteLoading = false;
 function loadQuote(onDemand) {
   if (quoteLoading) return;
   const fallbackIfNeeded = () => { if (onDemand) showFallbackQuote(); };
+
+  // 仅简体中文使用在线 API；其余语言用本地语录，保持零新增联网点
+  if (currentLang() !== 'zh-CN') { fallbackIfNeeded(); return; }
 
   // 离线：不发起请求，直接用缓存或兜底
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -263,8 +431,8 @@ const QUOTE_CACHE_TTL = 24 * 60 * 60 * 1000;
 /* 初始化：先显新鲜缓存，再后台更新；过期或无缓存时保留 HTML 默认句 */
 function initQuote() {
   readQuoteCache(cached => {
-    const fresh = cached && cached.text && typeof cached.ts === 'number' &&
-                  (Date.now() - cached.ts) < QUOTE_CACHE_TTL;
+    const fresh = cached && cached.text && cached.lang === currentLang() &&
+                  typeof cached.ts === 'number' && (Date.now() - cached.ts) < QUOTE_CACHE_TTL;
     if (fresh) renderQuote(cached.text, cached.from);
     loadQuote(false);
   });
@@ -325,7 +493,7 @@ function collectFolders(root) {
     const children = node.children || [];
     children.forEach(child => {
       if (child.url) return; // 跳过书签项
-      out.push({ id: child.id, name: child.title || child.name || '(未命名)', depth: depth });
+      out.push({ id: child.id, name: child.title || child.name || t('unnamed'), depth: depth });
       walk(child, depth + 1);
     });
   }
@@ -340,7 +508,7 @@ function findFolderWithPath(node, folderId, path) {
   if (node.id === folderId) return { node: node, path: path.slice() };
   for (const c of (node.children || [])) {
     if (c.url) continue; // 跳过书签项
-    const nextPath = path.concat(c.title || c.name || '(未命名)');
+    const nextPath = path.concat(c.title || c.name || t('unnamed'));
     // 根的直接子文件夹（书签栏/其他书签/移动书签）作为第一级
     const r = findFolderWithPath(c, folderId, nextPath);
     if (r) return r;
@@ -394,7 +562,7 @@ function buildBookmarkGroups(root, folderId) {
   (function walk(node, path) {
     (node.children || []).forEach(c => {
       if (c.url) return;
-      const childPath = path.concat(c.title || c.name || '(未命名)');
+      const childPath = path.concat(c.title || c.name || t('unnamed'));
       addBookmarks(c, childPath);
       walk(c, childPath);
     });
@@ -474,7 +642,7 @@ function persistCollapsed() {
 function buildBookmarkTree(groups) {
   const rootMap = new Map();
   (groups || []).forEach(g => {
-    const segs = (g.path && g.path.length) ? g.path.slice() : ['(根目录)'];
+    const segs = (g.path && g.path.length) ? g.path.slice() : [t('rootFolder')];
     let map = rootMap;
     let node = null;
     const cur = [];
@@ -695,20 +863,17 @@ function renderBookmarks(groups) {
 
   bookmarksEmpty.hidden = total > 0;
   if (bookmarkFilterText.trim() && total === 0) {
-    bookmarksEmpty.textContent = '没有匹配的书签';
+    bookmarksEmpty.textContent = t('noMatch');
   }
 }
 
 function loadAndRenderBookmarks() {
   // --- 诊断 1：书签权限未生效（改过 manifest 后必须重新加载扩展）---
   if (typeof chrome === 'undefined' || !chrome.bookmarks || !chrome.bookmarks.getTree) {
-    bookmarksTitle.textContent = '书签';
+    bookmarksTitle.textContent = t('bookmarks');
     sitesGrid.innerHTML = '';
     bookmarksEmpty.hidden = false;
-    bookmarksEmpty.innerHTML =
-      '<strong>书签权限未生效</strong><br>' +
-      '请打开 <code>chrome://extensions</code> → 找到「cozy新标签页」→ 点击<strong>重新加载</strong>，<br>' +
-      '然后重新打开一个新标签页。';
+    bookmarksEmpty.innerHTML = '<strong>' + t('permErrorTitle') + '</strong><br>' + t('permErrorBody');
     return;
   }
 
@@ -718,10 +883,10 @@ function loadAndRenderBookmarks() {
 
     // --- 诊断 2：Chrome 里根本没有书签 ---
     if (!root || allList.length === 0) {
-      bookmarksTitle.textContent = '书签';
+      bookmarksTitle.textContent = t('bookmarks');
       sitesGrid.innerHTML = '';
       bookmarksEmpty.hidden = false;
-      bookmarksEmpty.innerHTML = 'Chrome 中还没有任何书签 · 点击「管理书签」添加';
+      bookmarksEmpty.innerHTML = t('noChromeBookmarks');
       return;
     }
 
@@ -738,10 +903,10 @@ function loadAndRenderBookmarks() {
 
     // 标题带上书签数量，便于确认读取成功
     if (config.bookmarkFolderId === 'all') {
-      bookmarksTitle.textContent = '全部书签 · ' + list.length;
+      bookmarksTitle.textContent = t('allBookmarks') + ' · ' + list.length;
     } else {
       const f = bookmarkFolders.find(x => x.id === config.bookmarkFolderId);
-      bookmarksTitle.textContent = (f ? f.name : '书签') + ' · ' + list.length;
+      bookmarksTitle.textContent = (f ? f.name : t('bookmarks')) + ' · ' + list.length;
     }
     renderBookmarks(folders);
   });
@@ -751,6 +916,7 @@ function loadAndRenderBookmarks() {
 const settingsModal = $('settingsModal');
 
 function openSettings() {
+  $('languageSelect').value = config.lang || 'auto';
   const sel = $('defaultEngineSelect');
   sel.innerHTML = ENGINES.map(e =>
     '<option value="' + e.id + '"' + (e.id === config.engineId ? ' selected' : '') + '>' + e.name + '</option>'
@@ -760,7 +926,7 @@ function openSettings() {
   getBookmarkTree(root => {
     bookmarkFolders = collectFolders(root);
     const fsel = $('bookmarkFolderSelect');
-    let html = '<option value="all"' + (config.bookmarkFolderId === 'all' ? ' selected' : '') + '>全部书签</option>';
+    let html = '<option value="all"' + (config.bookmarkFolderId === 'all' ? ' selected' : '') + '>' + t('allBookmarks') + '</option>';
     bookmarkFolders.forEach(f => {
       const indent = f.depth > 0 ? '　'.repeat(f.depth) + '└ ' : '';
       html += '<option value="' + f.id + '"' + (f.id === config.bookmarkFolderId ? ' selected' : '') + '>' +
@@ -782,6 +948,36 @@ function trapSettingsFocus(e) {
   const first = focusables[0], last = focusables[focusables.length - 1];
   if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
   else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+}
+
+/* ---------- 应用界面语言 ----------
+ * 集中处理 HTML 上的 data-i18n* 标记；切换语言后调用即可整体换文案。 */
+function applyI18n() {
+  const lang = currentLang();
+  document.documentElement.lang = lang;
+  document.title = t('appName', null, lang);
+
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    el.textContent = t(el.getAttribute('data-i18n'), null, lang);
+  });
+  document.querySelectorAll('[data-i18n-ph]').forEach(el => {
+    el.placeholder = t(el.getAttribute('data-i18n-ph'), null, lang);
+  });
+  document.querySelectorAll('[data-i18n-title]').forEach(el => {
+    el.title = t(el.getAttribute('data-i18n-title'), null, lang);
+  });
+  document.querySelectorAll('[data-i18n-aria]').forEach(el => {
+    el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria'), null, lang));
+  });
+  document.querySelectorAll('[data-i18n-html]').forEach(el => {
+    el.innerHTML = t(el.getAttribute('data-i18n-html'), null, lang);
+  });
+
+  // 空状态提示随语言变化，重置缓存基准
+  bookmarkEmptyInitialHtml = bookmarksEmpty.innerHTML;
+
+  const sel = $('languageSelect');
+  if (sel) sel.value = config.lang || 'auto';
 }
 
 /* ---------- 工具 ---------- */
@@ -839,26 +1035,31 @@ $('saveSettings').addEventListener('click', () => {
   config.engineId = $('defaultEngineSelect').value;
   config.showBookmarks = $('showSitesCheck').checked;
   config.bookmarkFolderId = $('bookmarkFolderSelect').value;
+  config.lang = $('languageSelect').value;
   syncCollapsedToConfig();
   saveConfig(config, () => {
+    applyI18n();
     renderEngineSelector();
     updateEngineIcon();
     applyVisibility();
     loadAndRenderBookmarks();
+    initQuote();
     closeSettings();
   });
 });
 
 $('resetSettings').addEventListener('click', () => {
-  config = normalizeConfig(null);
+  config = normalizeConfig(null);  // lang 回到 auto，即重新跟随本机语言
   collapsedFolders = new Set();
   collapsedGroups = new Set();
   saveConfig(config, () => {
+    applyI18n();
     openSettings();
     renderEngineSelector();
     updateEngineIcon();
     applyVisibility();
     loadAndRenderBookmarks();
+    initQuote();
   });
 });
 
@@ -890,12 +1091,16 @@ document.addEventListener('keydown', e => {
 });
 
 /* ---------- 初始化 ---------- */
+/* 先按本机语言快速应用一次，避免异步读取配置前短暂显示中文 */
+applyI18n();
+
 loadConfig(cfg => {
   config = cfg;
+  applyI18n();  // 再用用户已保存的语言校正
   syncCollapsedFromConfig();
   renderEngineSelector();
   updateEngineIcon();
   applyVisibility();
   loadAndRenderBookmarks();
+  initQuote();
 });
-initQuote();
