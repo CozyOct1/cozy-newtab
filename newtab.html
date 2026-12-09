@@ -51,7 +51,11 @@
       <section class="sites-section" id="sitesSection">
         <div class="section-title">
           <span id="bookmarksTitle">书签</span>
-          <button class="text-btn" id="manageBookmarksBtn">管理书签</button>
+          <div class="section-actions">
+            <input type="search" id="bookmarkFilter" class="bookmark-filter"
+                   placeholder="筛选书签" aria-label="筛选书签" autocomplete="off">
+            <button class="text-btn" id="manageBookmarksBtn">管理书签</button>
+          </div>
         </div>
         <div class="bookmark-groups" id="sitesGrid"></div>
         <div class="bookmarks-empty" id="bookmarksEmpty" hidden>
