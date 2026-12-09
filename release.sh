@@ -142,7 +142,7 @@ else
 import os, sys, zipfile
 src, out, ver = sys.argv[1:4]
 EX_FILES = {'.DS_Store','Thumbs.db','CHANGELOG.md','release.sh'}
-EX_DIRS = {'.git','__MACOSX','node_modules'}
+EX_DIRS = {'.git','__MACOSX','node_modules','store-assets'}
 files = []
 for root, dirs, names in os.walk(src):
     dirs[:] = [d for d in dirs if d not in EX_DIRS]
@@ -173,8 +173,8 @@ assert 'manifest.json' in names, '包根缺少 manifest.json'
 m = json.loads(z.read('manifest.json'))
 assert m['version'] == ver, f"版本不一致：{m['version']} != {ver}"
 assert 'newtab.html' in names, '缺少 newtab.html'
-assert not any(n.startswith(('CHANGELOG','release.sh','.git/')) for n in names), '包含了开发文件'
-print('  校验通过：完整 / 版本一致 / manifest 在根目录 / 无开发文件')
+assert not any(n.startswith(('CHANGELOG','release.sh','.git/','store-assets/')) for n in names), '包含了开发文件或商店素材'
+print('  校验通过：完整 / 版本一致 / manifest 在根目录 / 无开发文件与商店素材')
 PY
 fi
 
