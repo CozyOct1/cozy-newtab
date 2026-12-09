@@ -345,6 +345,7 @@ a:focus-visible, button:focus-visible, select:focus-visible, [role="button"]:foc
   color: var(--color-text);
   max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+.site-name u { text-decoration: underline; text-underline-offset: 2px; }
 
 .bookmarks-empty {
   padding: 40px 20px; text-align: center;

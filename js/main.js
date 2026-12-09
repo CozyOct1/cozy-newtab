@@ -102,16 +102,7 @@ function renderEngineSelector() {
       '<img src="' + engine.icon + '" alt="' + engine.name + '">' +
       '<span>' + engine.name + '</span>';
     btn.addEventListener('click', () => {
-      config.engineId = engine.id;
-      saveConfig(config);
-      // 只更新选中态，不重建整个列表（避免滚动位置丢失）
-      enginesBox.querySelectorAll('.engine-chip').forEach(el => {
-        const on = el === btn;
-        el.classList.toggle('active', on);
-        el.setAttribute('aria-selected', on ? 'true' : 'false');
-      });
-      updateEngineIcon();
-      updateEngineNav();
+      selectEngineById(engine.id, false);
       searchInput.focus();
     });
     enginesBox.appendChild(btn);
@@ -159,6 +150,24 @@ function updateEngineIcon() {
   engineIcon.src = currentEngine().icon;
   engineIcon.alt = currentEngine().name;
   searchInput.placeholder = '用 ' + currentEngine().name + ' 搜索，或粘贴网址直接访问';
+}
+
+/* 按 id 切换引擎：只更新选中态，不重建列表（避免滚动位置丢失）
+ * scroll=true 时把选中项滚动到可见区域（数字键切换用） */
+function selectEngineById(id, scroll) {
+  const idx = ENGINES.findIndex(e => e.id === id);
+  if (idx < 0) return;
+  config.engineId = ENGINES[idx].id;
+  saveConfig(config);
+  const chips = enginesBox.querySelectorAll('.engine-chip');
+  chips.forEach((el, i) => {
+    const on = i === idx;
+    el.classList.toggle('active', on);
+    el.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  if (scroll) centerChip(chips[idx], true);
+  updateEngineIcon();
+  updateEngineNav();
 }
 
 /* ---------- 名言名句（公开 API + 本地缓存 + 离线兜底） ---------- */
@@ -248,10 +257,15 @@ function loadQuote(onDemand) {
     .finally(() => { clearTimeout(timer); quoteLoading = false; });
 }
 
-/* 初始化：先显缓存，再后台更新；无缓存时保留 HTML 默认句 */
+/* 缓存有效期：超过此时长视为过期，不闪现旧内容 */
+const QUOTE_CACHE_TTL = 24 * 60 * 60 * 1000;
+
+/* 初始化：先显新鲜缓存，再后台更新；过期或无缓存时保留 HTML 默认句 */
 function initQuote() {
   readQuoteCache(cached => {
-    if (cached && cached.text) renderQuote(cached.text, cached.from);
+    const fresh = cached && cached.text && typeof cached.ts === 'number' &&
+                  (Date.now() - cached.ts) < QUOTE_CACHE_TTL;
+    if (fresh) renderQuote(cached.text, cached.from);
     loadQuote(false);
   });
 }
@@ -478,6 +492,8 @@ function buildBookmarkTree(groups) {
     return Array.from(map.values()).map(n => {
       n.children = finish(n.map);
       delete n.map;
+      // 自底向上缓存计数，避免渲染期对同一节点反复递归
+      n.count = n.bookmarks.length + n.children.reduce((s, c) => s + c.count, 0);
       return n;
     });
   }
@@ -487,9 +503,30 @@ function buildBookmarkTree(groups) {
 function nodeKey(node) { return node.path.join(' / '); }
 
 function countBookmarks(node) {
+  if (typeof node.count === 'number') return node.count;
   let n = node.bookmarks.length;
   node.children.forEach(c => { n += countBookmarks(c); });
   return n;
+}
+
+/* 把命中筛选词的片段包在 <u> 中；无筛选或文本为空时按原文渲染 */
+function highlightMatch(text) {
+  const span = document.createElement('span');
+  const q = bookmarkFilterText.trim();
+  const value = text == null ? '' : String(text);
+  if (!q) { span.textContent = value; return span; }
+  const lower = value.toLowerCase();
+  const ql = q.toLowerCase();
+  let from = 0, idx;
+  while ((idx = lower.indexOf(ql, from)) !== -1) {
+    if (idx > from) span.appendChild(document.createTextNode(value.slice(from, idx)));
+    const mark = document.createElement('u');
+    mark.textContent = value.slice(idx, idx + q.length);
+    span.appendChild(mark);
+    from = idx + q.length;
+  }
+  if (from < value.length) span.appendChild(document.createTextNode(value.slice(from)));
+  return span;
 }
 
 function makeSitesGrid(bookmarks) {
@@ -505,7 +542,7 @@ function makeSitesGrid(bookmarks) {
     a.appendChild(makeIconEl(site));
     const name = document.createElement('span');
     name.className = 'site-name';
-    name.textContent = site.name;
+    name.appendChild(highlightMatch(site.name));
     a.appendChild(name);
     grid.appendChild(a);
   });
@@ -513,12 +550,14 @@ function makeSitesGrid(bookmarks) {
 }
 
 /* 给标题绑定展开/收起：点击时读 body.hidden 判定当前状态并翻转 */
-function bindToggle(head, arrow, body, onToggle) {
+function bindToggle(head, arrow, body, onToggle, initialOpen) {
   function apply(open) {
     body.hidden = !open;
     head.classList.toggle('open', open);
     if (arrow) arrow.textContent = open ? '▾' : '▸';
+    head.setAttribute('aria-expanded', open ? 'true' : 'false');
   }
+  apply(!!initialOpen);
   head.addEventListener('click', () => {
     const open = body.hidden;
     apply(open);
@@ -569,8 +608,7 @@ function makeFolderEl(node, level) {
   bindToggle(head, arrow, body, open => {
     if (open) collapsedFolders.delete(key); else collapsedFolders.add(key);
     persistCollapsed();
-  });
-  body.hidden = !open0;
+  }, open0);
 
   wrap.appendChild(head);
   wrap.appendChild(body);
@@ -593,7 +631,10 @@ function filterTree(nodes, query) {
       const bookmarks = (n.bookmarks || []).filter(match);
       const children = walk(n.children || []);
       if (bookmarks.length || children.length) {
-        out.push(Object.assign({}, n, { bookmarks: bookmarks, children: children }));
+        const next = Object.assign({}, n, { bookmarks: bookmarks, children: children });
+        // 过滤改变了子树，必须重算计数，否则沿用旧值会显示错误数量
+        next.count = bookmarks.length + children.reduce((s, c) => s + (c.count || 0), 0);
+        out.push(next);
       }
     });
     return out;
@@ -646,8 +687,7 @@ function renderBookmarks(groups) {
     bindToggle(head, arrow, body, open => {
       if (open) collapsedGroups.delete(key); else collapsedGroups.add(key);
       persistCollapsed();
-    });
-    body.hidden = !open0;
+    }, open0);
 
     block.appendChild(body);
     sitesGrid.appendChild(block);
@@ -728,10 +768,21 @@ function openSettings() {
     });
     fsel.innerHTML = html;
     settingsModal.hidden = false;
+    $('defaultEngineSelect').focus();
   });
 }
 
 function closeSettings() { settingsModal.hidden = true; }
+
+/* 设置弹窗焦点陷阱：Tab 在弹窗内循环，避免焦点跑到背景元素 */
+function trapSettingsFocus(e) {
+  if (e.key !== 'Tab' || settingsModal.hidden) return;
+  const focusables = settingsModal.querySelectorAll('button, select, input, [tabindex]:not([tabindex="-1"])');
+  if (!focusables.length) return;
+  const first = focusables[0], last = focusables[focusables.length - 1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+}
 
 /* ---------- 工具 ---------- */
 function escapeHtml(s) {
@@ -740,14 +791,28 @@ function escapeHtml(s) {
 function escapeAttr(s) { return escapeHtml(s); }
 
 /* ---------- 事件绑定 ---------- */
-if ($('quote')) $('quote').addEventListener('click', () => loadQuote(true));
+if ($('quote')) {
+  $('quote').addEventListener('click', () => loadQuote(true));
+  $('quote').addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); loadQuote(true); }
+  });
+}
 searchForm.addEventListener('submit', doSearch);
 $('clearBtn').addEventListener('click', () => { searchInput.value = ''; searchInput.focus(); });
 $('settingsBtn').addEventListener('click', openSettings);
 $('closeSettings').addEventListener('click', closeSettings);
 settingsModal.addEventListener('click', e => { if (e.target === settingsModal) closeSettings(); });
 
+let filterTimer = null;
+
+function applyBookmarkFilter() {
+  bookmarkFilterText = bookmarkFilter.value;
+  if (!bookmarkFilterText) bookmarksEmpty.innerHTML = bookmarkEmptyInitialHtml;
+  renderBookmarks(renderedGroups);
+}
+
 function clearBookmarkFilter() {
+  if (filterTimer) { clearTimeout(filterTimer); filterTimer = null; }
   bookmarkFilter.value = '';
   bookmarkFilterText = '';
   bookmarksEmpty.innerHTML = bookmarkEmptyInitialHtml;
@@ -755,9 +820,8 @@ function clearBookmarkFilter() {
 }
 
 bookmarkFilter.addEventListener('input', () => {
-  bookmarkFilterText = bookmarkFilter.value;
-  if (!bookmarkFilterText) bookmarksEmpty.innerHTML = bookmarkEmptyInitialHtml;
-  renderBookmarks(renderedGroups);
+  if (filterTimer) clearTimeout(filterTimer);
+  filterTimer = setTimeout(() => { filterTimer = null; applyBookmarkFilter(); }, 150);
 });
 bookmarkFilter.addEventListener('keydown', e => {
   if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); clearBookmarkFilter(); }
@@ -804,15 +868,24 @@ function applyVisibility() {
 
 /* 键盘：/ 聚焦搜索框，Esc 在搜索框时清空 */
 document.addEventListener('keydown', e => {
+  trapSettingsFocus(e);
   if (settingsModal.hidden === false) {
     if (e.key === 'Escape') closeSettings();
     return;
   }
-  if (e.key === '/' && document.activeElement !== searchInput && document.activeElement !== bookmarkFilter) {
+  const active = document.activeElement;
+  if (e.key === '/' && active !== searchInput && active !== bookmarkFilter) {
     e.preventDefault();
     searchInput.focus();
-  } else if (e.key === 'Escape' && document.activeElement === searchInput) {
+  } else if (e.key === 'Escape' && active === searchInput) {
     searchInput.value = '';
+  } else if (/^[1-9]$/.test(e.key) && active !== searchInput && active !== bookmarkFilter &&
+             !e.ctrlKey && !e.metaKey && !e.altKey) {
+    const idx = parseInt(e.key, 10) - 1;
+    if (idx < ENGINES.length) {
+      e.preventDefault();
+      selectEngineById(ENGINES[idx].id, true);
+    }
   }
 });
 
