@@ -5,7 +5,10 @@
 set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-WORKSPACE_DIR="/mnt/c/Users/cozy/WorkBuddy/spaces/2026_11_21_18-45-15"
+# WSL 原生工作区：文档、素材、发布产物都落在这里（ext4，IO 快）
+WORKSPACE_DIR="${COZY_WORKSPACE_DIR:-/home/cozy/projects/cozy-newtab-workspace}"
+# 可选：额外同步一份到 Windows 侧（上传商店包、在 Windows 做宣传图时用）
+WIN_SYNC_DIR="${COZY_WIN_SYNC_DIR:-/mnt/c/Users/cozy/WorkBuddy/spaces/2026_11_21_18-45-15}"
 MANIFEST="$PROJECT_DIR/manifest.json"
 CHANGELOG="$PROJECT_DIR/CHANGELOG.md"
 DRY_RUN=false
@@ -61,7 +64,7 @@ echo "模式：$MODE"
 echo "============================================"
 
 # 1. 校验源码
-echo; echo "[1/7] 校验源码..."
+echo; echo "[1/8] 校验源码..."
 python3 - "$PROJECT_DIR" <<'PY'
 import json, os, re, sys
 root = sys.argv[1]
@@ -95,7 +98,7 @@ if command -v node >/dev/null 2>&1; then
 fi
 
 # 2. 更新 manifest 版本
-echo; echo "[2/7] 更新 manifest.json 版本..."
+echo; echo "[2/8] 更新 manifest.json 版本..."
 if $DRY_RUN; then
   echo "  [演练] version: $CURRENT -> $VERSION"
 else
@@ -112,7 +115,7 @@ PY
 fi
 
 # 3. 更新 CHANGELOG
-echo; echo "[3/7] 更新 CHANGELOG.md..."
+echo; echo "[3/8] 更新 CHANGELOG.md..."
 DATE=$(date +%F)
 if $DRY_RUN; then
   echo "  [演练] 追加 $VERSION — $DATE 条目，更新当前版本"
@@ -139,8 +142,10 @@ PY
 fi
 
 # 4. 打包
-echo; echo "[4/7] 打包 zip..."
-OUT="$WORKSPACE_DIR/cozy-newtab-v$VERSION.zip"
+echo; echo "[4/8] 打包 zip..."
+RELEASE_DIR="$WORKSPACE_DIR/releases"
+mkdir -p "$RELEASE_DIR"
+OUT="$RELEASE_DIR/cozy-newtab-v$VERSION.zip"
 if $DRY_RUN; then
   echo "  [演练] 生成 $OUT"
 else
@@ -165,7 +170,7 @@ PY
 fi
 
 # 5. 校验 zip
-echo; echo "[5/7] 校验 zip..."
+echo; echo "[5/8] 校验 zip..."
 if $DRY_RUN; then
   echo "  [演练] 校验压缩包完整性与版本一致性"
 else
@@ -185,7 +190,7 @@ PY
 fi
 
 # 6. Git 提交与打标签
-echo; echo "[6/7] Git 提交与打标签..."
+echo; echo "[6/8] Git 提交与打标签..."
 cd "$PROJECT_DIR"
 # 提交信息与标签用首行摘要，避免多行说明污染 git 元信息
 SUMMARY=$(printf '%s\n' "$DESC" | sed -n '1p')
@@ -205,12 +210,24 @@ else
 fi
 
 # 7. 同步 CHANGELOG
-echo; echo "[7/7] 同步 CHANGELOG 到工作区..."
+echo; echo "[7/8] 同步 CHANGELOG 到工作区..."
+mkdir -p "$WORKSPACE_DIR/docs"
 if $DRY_RUN; then
-  echo "  [演练] 同步到 $WORKSPACE_DIR/CHANGELOG.md"
+  echo "  [演练] 同步到 $WORKSPACE_DIR/docs/CHANGELOG.md"
 else
-  cp "$CHANGELOG" "$WORKSPACE_DIR/CHANGELOG.md"
-  echo "  已同步"
+  cp "$CHANGELOG" "$WORKSPACE_DIR/docs/CHANGELOG.md"
+  echo "  已同步到 $WORKSPACE_DIR/docs/CHANGELOG.md"
+fi
+
+# 8. 同步到 Windows 侧（上传商店包、Win 端工具做宣传图时需要）
+echo; echo "[8/8] 同步产物到 Windows 侧..."
+if $DRY_RUN; then
+  echo "  [演练] 同步 zip 与 CHANGELOG 到 $WIN_SYNC_DIR"
+elif [ -d "$WIN_SYNC_DIR" ]; then
+  cp "$OUT" "$WIN_SYNC_DIR/" && cp "$CHANGELOG" "$WIN_SYNC_DIR/CHANGELOG.md"
+  echo "  已同步到 $WIN_SYNC_DIR"
+else
+  echo "  跳过：Windows 目录不存在（$WIN_SYNC_DIR）"
 fi
 
 echo
