@@ -21,7 +21,7 @@
 - **商店商品 ID**：`ecehefjefjhemmodcagbkijiffjnnhfg`
 - **商店链接**：https://chromewebstore.google.com/detail/cozy%E6%96%B0%E6%A0%87%E7%AD%BE%E9%A1%B5/ecehefjefjhemmodcagbkijiffjnnhfg
 
-### 2. 路径（全部在 WSL 内，权威源唯一）
+### 2. 路径（全部在 WSL 内，单一仓库）
 
 | 用途 | 路径 |
 |---|---|
