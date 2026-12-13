@@ -68,6 +68,8 @@ bash release.sh 2.0.1 "修复书签筛选计数不同步
 | [`icons/`](icons/) | 扩展图标与本地搜索引擎图标 |
 | [`store-assets/`](store-assets/) | 商店截图和宣传图，独立于扩展包 |
 | [`release.sh`](release.sh)、[`CHANGELOG.md`](CHANGELOG.md) | 发布脚本和版本记录 |
+| [`docs/`](docs/) | 商店文案、开发指南、交接提示词 |
+| [`tools/`](tools/) | 本地预览服务与 Windows 镜像同步脚本 |
 
 ## 使用范围
 

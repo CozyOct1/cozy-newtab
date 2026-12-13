@@ -1,0 +1,13 @@
+# 发布产物（由 release.sh 生成，可从 GitHub 标签重新打包）
+releases/
+
+# 本地预览服务日志
+tools/preview.log
+
+# 系统与编辑器垃圾文件
+.DS_Store
+Thumbs.db
+*.tmp
+
+# 依赖目录（本项目无构建步骤，仅作防御）
+node_modules/

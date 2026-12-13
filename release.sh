@@ -6,7 +6,7 @@ set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # WSL 原生工作区：文档、素材、发布产物都落在这里（ext4，IO 快）
-WORKSPACE_DIR="${COZY_WORKSPACE_DIR:-/home/cozy/projects/cozy-newtab-workspace}"
+WORKSPACE_DIR="${COZY_WORKSPACE_DIR:-$PROJECT_DIR}"
 # 可选：额外同步一份到 Windows 侧（上传商店包、在 Windows 做宣传图时用）
 WIN_SYNC_DIR="${COZY_WIN_SYNC_DIR:-/mnt/c/Users/cozy/WorkBuddy/spaces/2026_11_21_18-45-15}"
 MANIFEST="$PROJECT_DIR/manifest.json"
@@ -143,7 +143,7 @@ fi
 
 # 4. 打包
 echo; echo "[4/8] 打包 zip..."
-RELEASE_DIR="$WORKSPACE_DIR/releases"
+RELEASE_DIR="$PROJECT_DIR/releases"
 mkdir -p "$RELEASE_DIR"
 OUT="$RELEASE_DIR/cozy-newtab-v$VERSION.zip"
 if $DRY_RUN; then
@@ -152,8 +152,8 @@ else
   python3 - "$PROJECT_DIR" "$OUT" "$VERSION" <<'PY'
 import os, sys, zipfile
 src, out, ver = sys.argv[1:4]
-    EX_FILES = {'.DS_Store','Thumbs.db','CHANGELOG.md','release.sh','README.md'}
-    EX_DIRS = {'.git','__MACOSX','node_modules','store-assets'}
+    EX_FILES = {'.DS_Store','Thumbs.db','CHANGELOG.md','release.sh','README.md','.gitignore'}
+    EX_DIRS = {'.git','__MACOSX','node_modules','store-assets','docs','tools','releases'}
 files = []
 for root, dirs, names in os.walk(src):
     dirs[:] = [d for d in dirs if d not in EX_DIRS]
@@ -184,7 +184,7 @@ assert 'manifest.json' in names, '包根缺少 manifest.json'
 m = json.loads(z.read('manifest.json'))
 assert m['version'] == ver, f"版本不一致：{m['version']} != {ver}"
 assert 'newtab.html' in names, '缺少 newtab.html'
-assert not any(n.startswith(('CHANGELOG','release.sh','README.md','.git/','store-assets/')) for n in names), '包含了开发文件或商店素材'
+assert not any(n.startswith(('CHANGELOG','release.sh','README.md','.gitignore','.git/','store-assets/','docs/','tools/','releases/')) for n in names), '包含了开发文件或商店素材'
 print('  校验通过：完整 / 版本一致 / manifest 在根目录 / 无开发文件与商店素材')
 PY
 fi
@@ -209,14 +209,15 @@ else
   echo "  已提交、打标签并推送到 GitHub"
 fi
 
-# 7. 同步 CHANGELOG
-echo; echo "[7/8] 同步 CHANGELOG 到工作区..."
-mkdir -p "$WORKSPACE_DIR/docs"
+# 7. 同步文档到 Windows 侧
+echo; echo "[7/8] 同步文档到 Windows 侧..."
 if $DRY_RUN; then
-  echo "  [演练] 同步到 $WORKSPACE_DIR/docs/CHANGELOG.md"
+  echo "  [演练] 同步 docs/*.md 与 CHANGELOG.md 到 $WIN_SYNC_DIR"
+elif [ -d "$WIN_SYNC_DIR" ]; then
+  cp "$PROJECT_DIR"/docs/*.md "$WIN_SYNC_DIR/" && cp "$CHANGELOG" "$WIN_SYNC_DIR/CHANGELOG.md"
+  echo "  已同步到 $WIN_SYNC_DIR"
 else
-  cp "$CHANGELOG" "$WORKSPACE_DIR/docs/CHANGELOG.md"
-  echo "  已同步到 $WORKSPACE_DIR/docs/CHANGELOG.md"
+  echo "  跳过：Windows 目录不存在（$WIN_SYNC_DIR）"
 fi
 
 # 8. 同步到 Windows 侧（上传商店包、Win 端工具做宣传图时需要）
