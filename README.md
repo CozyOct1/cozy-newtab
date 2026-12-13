@@ -4,7 +4,7 @@
 
 [Chrome 应用商店](https://chromewebstore.google.com/detail/cozy%E6%96%B0%E6%A0%87%E7%AD%BE%E9%A1%B5/ecehefjefjhemmodcagbkijiffjnnhfg) · [版本记录](CHANGELOG.md)
 
-![cozy 新标签页主界面，展示搜索框、语录与书签](store-assets/store-screenshot-1.jpg)
+![cozy 新标签页主界面，展示搜索框、语录与书签](store-assets/screenshot-1-1280x800.jpg)
 
 ## 快速开始
 
