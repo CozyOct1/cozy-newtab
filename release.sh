@@ -152,8 +152,8 @@ else
   python3 - "$PROJECT_DIR" "$OUT" "$VERSION" <<'PY'
 import os, sys, zipfile
 src, out, ver = sys.argv[1:4]
-    EX_FILES = {'.DS_Store','Thumbs.db','CHANGELOG.md','release.sh','README.md','.gitignore'}
-    EX_DIRS = {'.git','__MACOSX','node_modules','store-assets','docs','tools','releases'}
+EX_FILES = {'.DS_Store','Thumbs.db','CHANGELOG.md','release.sh','README.md','.gitignore','.git'}
+EX_DIRS = {'.git','__MACOSX','node_modules','store-assets','docs','tools','releases'}
 files = []
 for root, dirs, names in os.walk(src):
     dirs[:] = [d for d in dirs if d not in EX_DIRS]
