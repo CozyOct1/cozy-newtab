@@ -93,8 +93,20 @@ if errs:
 print('  源码校验通过（manifest / HTML 标签 / 图标 / 资源引用）')
 PY
 
-if command -v node >/dev/null 2>&1; then
-  node --check "$PROJECT_DIR/js/main.js" && echo "  JS 语法校验通过（node --check）"
+# 非登录 shell 可能没有 nvm 的 PATH，这里显式探测一次
+NODE_BIN="$(command -v node 2>/dev/null || true)"
+if [ -z "$NODE_BIN" ]; then
+  for p in "$HOME"/.nvm/versions/node/*/bin/node; do
+    [ -x "$p" ] && NODE_BIN="$p"
+  done
+fi
+if [ -n "$NODE_BIN" ]; then
+  "$NODE_BIN" --check "$PROJECT_DIR/js/core.js"
+  "$NODE_BIN" --check "$PROJECT_DIR/js/main.js"
+  "$NODE_BIN" --test "$PROJECT_DIR/tools/test-core.js"
+  echo "  JS 语法与核心逻辑测试通过"
+else
+  echo "  跳过：未找到 node（请检查 nvm PATH）"
 fi
 
 # 2. 更新 manifest 版本
@@ -153,7 +165,7 @@ else
 import os, sys, zipfile
 src, out, ver = sys.argv[1:4]
 EX_FILES = {'.DS_Store','Thumbs.db','CHANGELOG.md','release.sh','README.md','.gitignore','.git'}
-EX_DIRS = {'.git','__MACOSX','node_modules','store-assets','docs','tools','releases'}
+EX_DIRS = {'.git','.claude','__MACOSX','node_modules','store-assets','docs','tools','releases'}
 files = []
 for root, dirs, names in os.walk(src):
     dirs[:] = [d for d in dirs if d not in EX_DIRS]
@@ -184,7 +196,7 @@ assert 'manifest.json' in names, '包根缺少 manifest.json'
 m = json.loads(z.read('manifest.json'))
 assert m['version'] == ver, f"版本不一致：{m['version']} != {ver}"
 assert 'newtab.html' in names, '缺少 newtab.html'
-assert not any(n.startswith(('CHANGELOG','release.sh','README.md','.gitignore','.git/','store-assets/','docs/','tools/','releases/')) for n in names), '包含了开发文件或商店素材'
+assert not any(n.startswith(('CHANGELOG','release.sh','README.md','.gitignore','.git/','.claude/','store-assets/','docs/','tools/','releases/')) for n in names), '包含了开发文件或商店素材'
 print('  校验通过：完整 / 版本一致 / manifest 在根目录 / 无开发文件与商店素材')
 PY
 fi

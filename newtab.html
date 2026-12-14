@@ -97,6 +97,12 @@
           <span data-i18n="defaultEngine">默认搜索引擎</span>
           <select id="defaultEngineSelect"></select>
         </label>
+        <div class="field">
+          <span data-i18n="visibleEngines">显示的搜索引擎</span>
+          <div class="engine-options" id="engineOptions"></div>
+          <small data-i18n="engineOptionsHint">取消勾选的引擎会从搜索栏隐藏；数字键 1–9 切换前 9 个。</small>
+          <small class="field-error" id="engineError" data-i18n="engineAtLeastOne" hidden>至少保留一个搜索引擎。</small>
+        </div>
         <label class="field checkbox-field">
           <input type="checkbox" id="showSitesCheck">
           <span data-i18n="showBookmarks">显示书签</span>
@@ -106,6 +112,12 @@
           <select id="bookmarkFolderSelect"></select>
           <small data-i18n="folderHint">选择要在新标签页展示的书签文件夹（含子文件夹）。</small>
         </label>
+        <label class="field checkbox-field">
+          <input type="checkbox" id="onlineQuotesCheck">
+          <span data-i18n="onlineQuotes">在线名言</span>
+        </label>
+        <p class="field-hint" data-i18n="onlineQuotesHint">关闭后不再联网，仅使用内置语录。</p>
+        <p class="shortcuts-hint" data-i18n="shortcutsHint">快捷键：/ 聚焦搜索框 · 1–9 切换搜索引擎 · Esc 清空或关闭设置</p>
       </div>
       <div class="modal-foot">
         <button class="btn ghost" id="resetSettings" data-i18n="reset">恢复默认</button>
@@ -114,6 +126,7 @@
     </div>
   </div>
 
+  <script src="js/core.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>

@@ -11,7 +11,7 @@
  * - 支持运行时切换，且静态预览环境同样可用
  * - 不新增任何联网点（名言 API 仍是唯一联网点）
  */
-const SUPPORTED_LANGS = ['auto', 'zh-CN', 'zh-TW', 'en', 'ja'];
+const { SUPPORTED_LANGS, resolveLang, isURL } = CozyCore;
 
 const I18N = {
   'zh-CN': {
@@ -26,6 +26,11 @@ const I18N = {
     bookmarks: '书签', filterBookmarks: '筛选书签', manageBookmarks: '管理书签',
     bookmarksEmptyHint: '该文件夹下暂无书签 · 点击右上角「管理书签」添加',
     defaultEngine: '默认搜索引擎', showBookmarks: '显示书签', bookmarkFolder: '书签文件夹',
+    visibleEngines: '显示的搜索引擎',
+    engineOptionsHint: '取消勾选的引擎会从搜索栏隐藏；数字键 1–9 切换前 9 个。',
+    engineAtLeastOne: '至少保留一个搜索引擎。',
+    onlineQuotes: '在线名言', onlineQuotesHint: '关闭后不再联网，仅使用内置语录。',
+    shortcutsHint: '快捷键：/ 聚焦搜索框 · 1–9 切换搜索引擎 · Esc 清空或关闭设置',
     folderHint: '选择要在新标签页展示的书签文件夹（含子文件夹）。',
     allBookmarks: '全部书签', reset: '恢复默认', save: '保存',
     unnamed: '(未命名)', rootFolder: '(根目录)', noMatch: '没有匹配的书签',
@@ -46,6 +51,11 @@ const I18N = {
     bookmarks: '書籤', filterBookmarks: '篩選書籤', manageBookmarks: '管理書籤',
     bookmarksEmptyHint: '該資料夾下暫無書籤 · 點擊右上角「管理書籤」新增',
     defaultEngine: '預設搜尋引擎', showBookmarks: '顯示書籤', bookmarkFolder: '書籤資料夾',
+    visibleEngines: '顯示的搜尋引擎',
+    engineOptionsHint: '取消勾選的搜尋引擎會從搜尋列隱藏；數字鍵 1–9 切換前 9 個。',
+    engineAtLeastOne: '至少保留一個搜尋引擎。',
+    onlineQuotes: '線上名言', onlineQuotesHint: '關閉後不再連網，僅使用內建語錄。',
+    shortcutsHint: '快速鍵：/ 聚焦搜尋框 · 1–9 切換搜尋引擎 · Esc 清空或關閉設定',
     folderHint: '選擇要在新標籤頁顯示的書籤資料夾（含子資料夾）。',
     allBookmarks: '全部書籤', reset: '恢復預設', save: '儲存',
     unnamed: '(未命名)', rootFolder: '(根目錄)', noMatch: '沒有符合的書籤',
@@ -66,6 +76,11 @@ const I18N = {
     bookmarks: 'Bookmarks', filterBookmarks: 'Filter bookmarks', manageBookmarks: 'Manage bookmarks',
     bookmarksEmptyHint: 'No bookmarks here · Click "Manage bookmarks" to add',
     defaultEngine: 'Default search engine', showBookmarks: 'Show bookmarks', bookmarkFolder: 'Bookmarks folder',
+    visibleEngines: 'Visible search engines',
+    engineOptionsHint: 'Unchecked engines are hidden from the search bar; keys 1–9 switch the first nine.',
+    engineAtLeastOne: 'Keep at least one search engine.',
+    onlineQuotes: 'Online quotes', onlineQuotesHint: 'When off, no network requests are made; built-in quotes are used.',
+    shortcutsHint: 'Shortcuts: / focus search · 1–9 switch engine · Esc clear or close',
     folderHint: 'Choose which bookmarks folder to show (including subfolders).',
     allBookmarks: 'All bookmarks', reset: 'Reset to default', save: 'Save',
     unnamed: '(Untitled)', rootFolder: '(Root)', noMatch: 'No matching bookmarks',
@@ -86,6 +101,11 @@ const I18N = {
     bookmarks: 'ブックマーク', filterBookmarks: 'ブックマークを絞り込む', manageBookmarks: 'ブックマーク管理',
     bookmarksEmptyHint: 'ブックマークがありません · 「ブックマーク管理」から追加',
     defaultEngine: '既定の検索エンジン', showBookmarks: 'ブックマークを表示', bookmarkFolder: 'ブックマークフォルダ',
+    visibleEngines: '表示する検索エンジン',
+    engineOptionsHint: 'チェックを外したエンジンは検索バーに表示されません。数字キー 1–9 で先頭 9 個を切り替えます。',
+    engineAtLeastOne: '検索エンジンを 1 つ以上選んでください。',
+    onlineQuotes: 'オンライン名言', onlineQuotesHint: 'オフにすると通信せず、内蔵の言葉のみ使用します。',
+    shortcutsHint: 'ショートカット：/ で検索欄へ · 1–9 でエンジン切替 · Esc でクリア／閉じる',
     folderHint: '新規タブに表示するブックマークフォルダを選択（サブフォルダ含む）。',
     allBookmarks: 'すべてのブックマーク', reset: '既定値に戻す', save: '保存',
     unnamed: '(無題)', rootFolder: '(ルート)', noMatch: '一致するブックマークなし',
@@ -95,18 +115,6 @@ const I18N = {
     language: '言語', followSystem: 'システムに従う'
   }
 };
-
-/* 将 BCP-47 / Chrome UI 语言码归一到支持的语言；未支持语言回退英文 */
-function resolveLang(code) {
-  const s = String(code || '').toLowerCase().replace(/_/g, '-');
-  if (!s) return 'en';
-  if (s.indexOf('zh') === 0) {
-    return /^zh-(tw|hk|mo)/.test(s) ? 'zh-TW' : 'zh-CN';
-  }
-  if (s.indexOf('en') === 0) return 'en';
-  if (s.indexOf('ja') === 0) return 'ja';
-  return 'en';
-}
 
 /* 优先取浏览器界面语言（比 navigator.language 更贴近用户设置） */
 function detectUILang() {
@@ -163,10 +171,12 @@ const ENGINES = [
 const STORE_KEY = 'qingyan_newtab_config';
 const DEFAULT_CONFIG = {
   engineId: 'baidu',
+  visibleEngines: [],      // [] 表示全部；否则为要显示的引擎 id（按 ENGINES 顺序）
   showBookmarks: true,
   bookmarkFolderId: 'all',  // 默认展示全部书签，避免书签栏为空时看不到内容
-  collapsedGroups: [],      // 手动收起的一级分组 path（默认全展开）
-  collapsedFolders: [],     // 手动收起的深层文件夹 path（默认全展开）
+  collapsedGroups: [],      // 手动收起的一级分组 key（默认全展开）
+  collapsedFolders: [],     // 手动收起的深层文件夹 key（默认全展开）
+  onlineQuotes: true,       // false 时完全离线，仅使用内置语录
   lang: 'auto'              // auto=跟随本机语言；已有用户配置缺此字段时自动按本机语言初始化
 };
 
@@ -177,7 +187,16 @@ function normalizeConfig(raw) {
   if (raw && raw.showSites !== undefined && raw.showBookmarks === undefined) cfg.showBookmarks = raw.showSites;
   if (!Array.isArray(cfg.collapsedGroups)) cfg.collapsedGroups = [];
   if (!Array.isArray(cfg.collapsedFolders)) cfg.collapsedFolders = [];
+  if (typeof cfg.onlineQuotes !== 'boolean') cfg.onlineQuotes = true;
   if (SUPPORTED_LANGS.indexOf(cfg.lang) < 0) cfg.lang = 'auto';
+
+  const validIds = ENGINES.map(e => e.id);
+  if (!Array.isArray(cfg.visibleEngines)) cfg.visibleEngines = [];
+  cfg.visibleEngines = cfg.visibleEngines.filter((id, i, arr) =>
+    validIds.indexOf(id) >= 0 && arr.indexOf(id) === i);
+  // 当前引擎必须落在可见列表内，否则回退到第一个可见引擎
+  const visibleIds = cfg.visibleEngines.length ? cfg.visibleEngines : validIds;
+  if (visibleIds.indexOf(cfg.engineId) < 0) cfg.engineId = visibleIds[0];
   return cfg;
 }
 
@@ -221,18 +240,27 @@ const bookmarkFilter = $('bookmarkFilter');
 let bookmarkEmptyInitialHtml = bookmarksEmpty.innerHTML;
 
 /* ---------- 当前引擎 ---------- */
+function visibleEngineList() {
+  const set = new Set(config.visibleEngines || []);
+  const list = set.size ? ENGINES.filter(e => set.has(e.id)) : ENGINES.slice();
+  return list.length ? list : ENGINES.slice();
+}
+
 function currentEngine() {
-  return ENGINES.find(e => e.id === config.engineId) || ENGINES[0];
+  const list = visibleEngineList();
+  return list.find(e => e.id === config.engineId) || list[0];
 }
 
 function renderEngineSelector() {
-  const activeId = config.engineId;
+  const list = visibleEngineList();
+  const activeId = currentEngine().id;
   enginesBox.innerHTML = '';
-  ENGINES.forEach(engine => {
+  list.forEach((engine, i) => {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'engine-chip' + (engine.id === activeId ? ' active' : '');
-    btn.title = engine.name;
+    // 前 9 个引擎带数字键提示，便于发现快捷键
+    btn.title = engine.name + (i < 9 ? ' · ' + (i + 1) : '');
     btn.setAttribute('role', 'tab');
     btn.setAttribute('aria-selected', engine.id === activeId ? 'true' : 'false');
     btn.innerHTML =
@@ -292,9 +320,10 @@ function updateEngineIcon() {
 /* 按 id 切换引擎：只更新选中态，不重建列表（避免滚动位置丢失）
  * scroll=true 时把选中项滚动到可见区域（数字键切换用） */
 function selectEngineById(id, scroll) {
-  const idx = ENGINES.findIndex(e => e.id === id);
+  const list = visibleEngineList();
+  const idx = list.findIndex(e => e.id === id);
   if (idx < 0) return;
-  config.engineId = ENGINES[idx].id;
+  config.engineId = list[idx].id;
   saveConfig(config);
   const chips = enginesBox.querySelectorAll('.engine-chip');
   chips.forEach((el, i) => {
@@ -350,7 +379,11 @@ const FALLBACK_QUOTES = {
   ]
 };
 
+/* 当前展示的名言，供界面语言切换后恢复，避免设置保存把已取到的内容重置为默认句 */
+let currentQuote = null;
+
 function renderQuote(text, from) {
+  currentQuote = { text: text, from: from || '' };
   const te = $('quoteText'), fe = $('quoteFrom');
   if (te) te.textContent = text;
   if (fe) fe.textContent = from ? '—— ' + from : '';
@@ -388,6 +421,9 @@ let quoteLoading = false;
 function loadQuote(onDemand) {
   if (quoteLoading) return;
   const fallbackIfNeeded = () => { if (onDemand) showFallbackQuote(); };
+
+  // 用户关闭在线名言：不发起任何请求，直接轮换内置语录
+  if (config.onlineQuotes === false) { showFallbackQuote(); return; }
 
   // 仅简体中文使用在线 API；其余语言用本地语录，保持零新增联网点
   if (currentLang() !== 'zh-CN') { fallbackIfNeeded(); return; }
@@ -429,46 +465,19 @@ function loadQuote(onDemand) {
 /* 缓存有效期：超过此时长视为过期，不闪现旧内容 */
 const QUOTE_CACHE_TTL = 24 * 60 * 60 * 1000;
 
-/* 初始化：先显新鲜缓存，再后台更新；过期或无缓存时保留 HTML 默认句 */
+/* 初始化：先显新鲜缓存；缓存仍在有效期内则直接复用，不再联网 */
 function initQuote() {
   readQuoteCache(cached => {
-    const fresh = cached && cached.text && cached.lang === currentLang() &&
+    const lang = currentLang();
+    const fresh = cached && cached.text && cached.lang === lang &&
                   typeof cached.ts === 'number' && (Date.now() - cached.ts) < QUOTE_CACHE_TTL;
-    if (fresh) renderQuote(cached.text, cached.from);
+    if (fresh) { renderQuote(cached.text, cached.from); return; }
     loadQuote(false);
   });
 }
 
 /* ---------- 搜索逻辑 ---------- */
-/* 常见源码 / 文档 / 媒体扩展名：形如 a.b 的技术词应作为搜索词，而非域名 */
-const NON_DOMAIN_TLDS = new Set([
-  'js','jsx','mjs','cjs','ts','tsx','py','pyc','rb','php','java','c','h','cpp','hpp','cs','go','rs','swift','kt','lua','dart','sh','bash','zsh','ps1','bat','cmd','sql','r',
-  'md','markdown','txt','rst','html','htm','css','scss','sass','less','json','jsonc','yaml','yml','toml','ini','cfg','conf','xml','csv','tsv','log',
-  'png','jpg','jpeg','gif','svg','webp','bmp','ico','pdf','doc','docx','xls','xlsx','ppt','pptx','zip','rar','7z','tar','gz','exe','msi','dmg','apk',
-  'mp3','mp4','avi','mov','mkv','wav','flac'
-]);
-
-function looksLikeDomain(text) {
-  // 整体形态：label.label[.label...]，每段仅字母数字与连字符，且不以连字符开头/结尾
-  const m = text.match(/^([a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+)(?::\d+)?(?:\/|$|\?|#)/i);
-  if (!m) return false;
-  const labels = m[1].toLowerCase().split('.');
-  const tld = labels[labels.length - 1];
-  if (!/^[a-z]{2,24}$/.test(tld)) return false;
-  if (NON_DOMAIN_TLDS.has(tld)) return false;
-  return true;
-}
-
-function isURL(text) {
-  const t = text.trim();
-  if (/^https?:\/\//i.test(t)) return t;
-  if (/^localhost(:\d+)?(\/|$)/i.test(t)) return 'http://' + t;
-  // IPv4 直接访问：须早于数字版本号判定
-  if (/^(\d{1,3}\.){3}\d{1,3}(?::\d+)?(?:\/|$|\?|#)/.test(t)) return 'http://' + t;
-  // 版本号 / 小数等数字开头：不作为域名
-  if (/^\d+\.\d+/.test(t)) return null;
-  return looksLikeDomain(t) ? 'https://' + t : null;
-}
+/* URL / 域名判定在 js/core.js，便于单元测试 */
 
 function doSearch(e) {
   if (e) e.preventDefault();
@@ -502,16 +511,17 @@ function collectFolders(root) {
   return out;
 }
 
-/* 查找文件夹节点 + 其从根出发的完整层级路径 */
-function findFolderWithPath(node, folderId, path) {
+/* 查找文件夹节点 + 其从根出发的完整层级路径（标题与 id 各一份） */
+function findFolderWithPath(node, folderId, path, idPath) {
   path = path || [];
+  idPath = idPath || [];
   if (!node) return null;
-  if (node.id === folderId) return { node: node, path: path.slice() };
+  if (node.id === folderId) return { node: node, path: path.slice(), idPath: idPath.slice() };
   for (const c of (node.children || [])) {
     if (c.url) continue; // 跳过书签项
     const nextPath = path.concat(c.title || c.name || t('unnamed'));
     // 根的直接子文件夹（书签栏/其他书签/移动书签）作为第一级
-    const r = findFolderWithPath(c, folderId, nextPath);
+    const r = findFolderWithPath(c, folderId, nextPath, idPath.concat(c.id));
     if (r) return r;
   }
   return null;
@@ -534,17 +544,17 @@ function getBookmarksInFolder(root, folderId) {
   return out;
 }
 
-/* 构建分组：每个含书签的文件夹一个 group，path 为完整层级（面包屑） */
+/* 构建分组：每个含书签的文件夹一个 group，path 为面包屑，pathIds 为稳定 key */
 function buildBookmarkGroups(root, folderId) {
   if (!root) return [];
   const hit = folderId === 'all'
-    ? { node: root, path: [] }
+    ? { node: root, path: [], idPath: [] }
     : findFolderWithPath(root, folderId, []);
   if (!hit) return [];
 
   const groups = [];
 
-  function addBookmarks(node, path) {
+  function addBookmarks(node, path, pathIds) {
     const items = (node.children || []).filter(c => c.url).map(c => ({
       id: c.id,
       name: c.title || c.name || c.url,
@@ -553,21 +563,22 @@ function buildBookmarkGroups(root, folderId) {
       // 而是用 Chrome 扩展内置 /_favicon/ 服务按 url 现场获取（本地缓存，不联网）
     }));
     if (items.length) {
-      groups.push({ path: path.slice(), bookmarks: items });
+      groups.push({ pathIds: pathIds.slice(), path: path.slice(), bookmarks: items });
     }
   }
 
   // 目标文件夹自身的直接书签
-  addBookmarks(hit.node, hit.path);
+  addBookmarks(hit.node, hit.path, hit.idPath || []);
   // 递归子文件夹，携带完整层级路径
-  (function walk(node, path) {
+  (function walk(node, path, pathIds) {
     (node.children || []).forEach(c => {
       if (c.url) return;
       const childPath = path.concat(c.title || c.name || t('unnamed'));
-      addBookmarks(c, childPath);
-      walk(c, childPath);
+      const childIds = pathIds.concat(c.id);
+      addBookmarks(c, childPath, childIds);
+      walk(c, childPath, childIds);
     });
-  })(hit.node, hit.path);
+  })(hit.node, hit.path, hit.idPath || []);
 
   return groups;
 }
@@ -622,8 +633,8 @@ function makeIconEl(site) {
  *    点击可手动收起，再次点击展开；
  *  - 展开/收起状态在本次会话内保持，兼容重新渲染。
  */
-let collapsedFolders = new Set();  // 手动收起过的深层文件夹 path（默认全展开）
-let collapsedGroups = new Set();   // 手动收起过的一级分组 path
+let collapsedFolders = new Set();  // 手动收起过的深层文件夹 key（默认全展开）
+let collapsedGroups = new Set();   // 手动收起过的一级分组 key
 
 function syncCollapsedFromConfig() {
   collapsedFolders = new Set(Array.isArray(config.collapsedFolders) ? config.collapsedFolders : []);
@@ -640,19 +651,29 @@ function persistCollapsed() {
   saveConfig(config);
 }
 
+const ROOT_GROUP_KEY = '__root__';
+
 function buildBookmarkTree(groups) {
   const rootMap = new Map();
   (groups || []).forEach(g => {
-    const segs = (g.path && g.path.length) ? g.path.slice() : [t('rootFolder')];
+    // key 用文件夹 id，避免语言切换或重命名后折叠状态错位
+    const segs = (g.path && g.path.length)
+      ? g.path.map((name, i) => ({ id: (g.pathIds && g.pathIds[i]) || ('#idx' + i), name: name }))
+      : [{ id: ROOT_GROUP_KEY, name: t('rootFolder') }];
     let map = rootMap;
     let node = null;
     const cur = [];
+    const curIds = [];
     segs.forEach(seg => {
-      cur.push(seg);
-      if (!map.has(seg)) {
-        map.set(seg, { name: seg, path: cur.slice(), map: new Map(), children: [], bookmarks: [] });
+      curIds.push(seg.id);
+      cur.push(seg.name);
+      if (!map.has(seg.id)) {
+        map.set(seg.id, {
+          name: seg.name, idPath: curIds.slice(), path: cur.slice(),
+          map: new Map(), children: [], bookmarks: []
+        });
       }
-      node = map.get(seg);
+      node = map.get(seg.id);
       map = node.map;
     });
     if (node) node.bookmarks = node.bookmarks.concat(g.bookmarks || []);
@@ -669,7 +690,7 @@ function buildBookmarkTree(groups) {
   return finish(rootMap);
 }
 
-function nodeKey(node) { return node.path.join(' / '); }
+function nodeKey(node) { return node.idPath.join('/'); }
 
 function countBookmarks(node) {
   if (typeof node.count === 'number') return node.count;
@@ -701,6 +722,7 @@ function highlightMatch(text) {
 function makeSitesGrid(bookmarks) {
   const grid = document.createElement('div');
   grid.className = 'sites-grid';
+  const frag = document.createDocumentFragment();
   (bookmarks || []).forEach(site => {
     const a = document.createElement('a');
     a.className = 'site-item';
@@ -713,8 +735,9 @@ function makeSitesGrid(bookmarks) {
     name.className = 'site-name';
     name.appendChild(highlightMatch(site.name));
     a.appendChild(name);
-    grid.appendChild(a);
+    frag.appendChild(a);
   });
+  grid.appendChild(frag);
   return grid;
 }
 
@@ -821,6 +844,7 @@ function renderBookmarks(groups) {
   // 筛选时标题计数需同步为过滤后的数量，否则与实际显示不符
   if (bookmarkTitleBase) bookmarksTitle.textContent = bookmarkTitleBase + ' · ' + total;
 
+  const frag = document.createDocumentFragment();
   tree.forEach(node => {
     const key = nodeKey(node);
     const open0 = !collapsedGroups.has(key);
@@ -862,8 +886,10 @@ function renderBookmarks(groups) {
     }, open0);
 
     block.appendChild(body);
-    sitesGrid.appendChild(block);
+    frag.appendChild(block);
   });
+
+  sitesGrid.appendChild(frag);
 
   bookmarksEmpty.hidden = total > 0;
   if (bookmarkFilterText.trim() && total === 0) {
@@ -919,14 +945,62 @@ function loadAndRenderBookmarks() {
 
 /* ---------- 设置面板 ---------- */
 const settingsModal = $('settingsModal');
+let lastSettingsTrigger = null;
+
+function selectedEngineIds() {
+  return Array.from($('engineOptions').querySelectorAll('input:checked')).map(el => el.value);
+}
+
+function updateEngineError() {
+  $('engineError').hidden = selectedEngineIds().length > 0;
+}
+
+function syncDefaultEngineOptions(preferred) {
+  const sel = $('defaultEngineSelect');
+  const ids = new Set(selectedEngineIds());
+  const want = preferred || sel.value;
+  if (!ids.size) { sel.innerHTML = ''; return; }
+  sel.innerHTML = ENGINES.filter(e => ids.has(e.id))
+    .map(e => '<option value="' + e.id + '">' + e.name + '</option>').join('');
+  sel.value = ids.has(want) ? want : ENGINES.find(e => ids.has(e.id)).id;
+}
+
+function renderEngineOptions() {
+  const box = $('engineOptions');
+  const active = new Set(visibleEngineList().map(e => e.id));
+  box.innerHTML = '';
+  ENGINES.forEach(engine => {
+    const label = document.createElement('label');
+    label.className = 'engine-option';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.value = engine.id;
+    cb.checked = active.has(engine.id);
+    cb.addEventListener('change', () => {
+      updateEngineError();
+      syncDefaultEngineOptions();
+    });
+    const img = document.createElement('img');
+    img.src = engine.icon;
+    img.alt = '';
+    const name = document.createElement('span');
+    name.textContent = engine.name;
+    label.appendChild(cb);
+    label.appendChild(img);
+    label.appendChild(name);
+    box.appendChild(label);
+  });
+  syncDefaultEngineOptions(config.engineId);
+}
 
 function openSettings() {
+  // 打开前记住触发元素，关闭时把焦点还回去
+  if (settingsModal.hidden) lastSettingsTrigger = document.activeElement;
   $('languageSelect').value = config.lang || 'auto';
-  const sel = $('defaultEngineSelect');
-  sel.innerHTML = ENGINES.map(e =>
-    '<option value="' + e.id + '"' + (e.id === config.engineId ? ' selected' : '') + '>' + e.name + '</option>'
-  ).join('');
   $('showSitesCheck').checked = config.showBookmarks;
+  $('onlineQuotesCheck').checked = config.onlineQuotes !== false;
+  renderEngineOptions();
+  updateEngineError();
 
   getBookmarkTree(root => {
     bookmarkFolders = collectFolders(root);
@@ -943,7 +1017,13 @@ function openSettings() {
   });
 }
 
-function closeSettings() { settingsModal.hidden = true; }
+function closeSettings() {
+  settingsModal.hidden = true;
+  if (lastSettingsTrigger && typeof lastSettingsTrigger.focus === 'function') {
+    lastSettingsTrigger.focus();
+  }
+  lastSettingsTrigger = null;
+}
 
 /* 设置弹窗焦点陷阱：Tab 在弹窗内循环，避免焦点跑到背景元素 */
 function trapSettingsFocus(e) {
@@ -989,7 +1069,6 @@ function applyI18n() {
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 }
-function escapeAttr(s) { return escapeHtml(s); }
 
 /* ---------- 事件绑定 ---------- */
 if ($('quote')) {
@@ -1037,18 +1116,40 @@ $('manageBookmarksBtn').addEventListener('click', () => {
 });
 
 $('saveSettings').addEventListener('click', () => {
+  const chosen = selectedEngineIds();
+  if (!chosen.length) { updateEngineError(); return; }
+
+  const prevLang = currentLang();
+  const prevOnline = config.onlineQuotes !== false;
+
+  config.visibleEngines = chosen.length === ENGINES.length ? [] : chosen;
   config.engineId = $('defaultEngineSelect').value;
+  if (config.visibleEngines.length && config.visibleEngines.indexOf(config.engineId) < 0) {
+    config.engineId = config.visibleEngines[0];
+  }
   config.showBookmarks = $('showSitesCheck').checked;
   config.bookmarkFolderId = $('bookmarkFolderSelect').value;
   config.lang = $('languageSelect').value;
+  config.onlineQuotes = $('onlineQuotesCheck').checked;
   syncCollapsedToConfig();
+  const langChanged = currentLang() !== prevLang;
   saveConfig(config, () => {
     applyI18n();
+    // applyI18n 会把名言重置为当前语言的默认句；语言没变时恢复原内容
+    if (langChanged || !currentQuote) {
+      currentQuote = {
+        text: $('quoteText').textContent,
+        from: $('quoteFrom').textContent.replace(/^—— /, '')
+      };
+    } else {
+      renderQuote(currentQuote.text, currentQuote.from);
+    }
     renderEngineSelector();
     updateEngineIcon();
     applyVisibility();
     loadAndRenderBookmarks();
-    initQuote();
+    // 只有语言或在线开关变化才重取名言，普通保存不触发联网
+    if (langChanged || (config.onlineQuotes !== false) !== prevOnline) initQuote();
     closeSettings();
   });
 });
@@ -1088,9 +1189,10 @@ document.addEventListener('keydown', e => {
   } else if (/^[1-9]$/.test(e.key) && active !== searchInput && active !== bookmarkFilter &&
              !e.ctrlKey && !e.metaKey && !e.altKey) {
     const idx = parseInt(e.key, 10) - 1;
-    if (idx < ENGINES.length) {
+    const list = visibleEngineList();
+    if (idx < list.length) {
       e.preventDefault();
-      selectEngineById(ENGINES[idx].id, true);
+      selectEngineById(list[idx].id, true);
     }
   }
 });
