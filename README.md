@@ -2,15 +2,26 @@
 
 极简黑白的 Chrome 新标签页扩展。搜索、每日一句和书签集中在同一页，支持日常浏览与学术检索。
 
-[Chrome 应用商店](https://chromewebstore.google.com/detail/cozy%E6%96%B0%E6%A0%87%E7%AD%BE%E9%A1%B5/ecehefjefjhemmodcagbkijiffjnnhfg) · [版本记录](CHANGELOG.md)
+[Chrome 应用商店](https://chromewebstore.google.com/detail/cozy%E6%96%B0%E6%A0%87%E7%AD%BE%E9%A1%B5/ecehefjefjhemmodcagbkijiffjnnhfg) · [版本记录](CHANGELOG.md) · [开发指南](docs/WSL-DEV.md)
 
 ![cozy 新标签页主界面，展示搜索框、语录与书签](store-assets/screenshot-1-1280x800.jpg)
+
+## 功能
+
+| 功能 | 说明 |
+| --- | --- |
+| 搜索 | 内置 16 个日常及学术搜索引擎，可横向翻页或按 `1`–`9` 切换前 9 个引擎 |
+| 网址直达 | 输入网址直接访问，`node.js`、`react.js` 等技术词按关键词搜索 |
+| 名言 | 一言 API 提供每日一句，本地缓存 24 小时，断网时回退内置语录 |
+| 书签 | 按文件夹展示，可按名称或网址即时筛选并高亮匹配片段 |
+| 语言 | 支持简体中文、繁体中文、英语、日语，默认跟随本机语言 |
+| 主题 | 极简黑白界面，全部资源本地加载，无广告、推荐与追踪脚本 |
 
 ## 快速开始
 
 在 [Chrome 应用商店](https://chromewebstore.google.com/detail/cozy%E6%96%B0%E6%A0%87%E7%AD%BE%E9%A1%B5/ecehefjefjhemmodcagbkijiffjnnhfg) 点击「添加至 Chrome」，然后打开一个新标签页。
 
-截至 2026 年 12 月 14 日，商店已上传 2.0.0，仓库的扩展清单为 2.1.0。要体验下文的多语言、书签筛选和快捷键，请在 Chrome 加载仓库源码。
+截至 2026 年 12 月 14 日，商店已上传 2.0.0，仓库清单版本为 2.1.0。要体验多语言、书签筛选和快捷键等最新功能，请在 Chrome 加载仓库源码：
 
 ```bash
 git clone https://github.com/CozyOct1/cozy-newtab.git
@@ -20,10 +31,9 @@ git clone https://github.com/CozyOct1/cozy-newtab.git
 
 ## 使用说明
 
-- **搜索**：内置 16 个日常及学术搜索引擎，可横向翻页或按 `1`–`9` 切换前 9 个引擎。可在设置里只保留常用引擎。输入网址会直接访问，`node.js`、`react.js` 等技术词会按关键词搜索。
-- **名言**：点击顶部语录换一句。语录来自一言 API，缓存 24 小时，有效期内直接复用；断网或请求失败时使用内置语录。设置里可关闭在线名言，完全离线使用。
-- **书签**：按文件夹展示，默认展开并记住收起状态。按名称或网址即时筛选，匹配片段会高亮。图标来自 Chrome 本地缓存，缺少图标时显示首字母。
-- **语言**：支持简体中文、繁体中文、英语、日语。首次使用跟随本机语言，可在设置中切换或改回跟随系统。
+- 点击顶部语录可换一句；在设置里可关闭在线名言，完全离线使用。
+- 书签文件夹默认展开并记住收起状态；缺少网站图标时显示首字母。
+- 可在设置里只保留常用搜索引擎，并在「跟随系统」与四种界面语言之间切换。
 
 ### 权限与隐私
 
@@ -46,9 +56,13 @@ git clone https://github.com/CozyOct1/cozy-newtab.git
 python3 -m http.server 3000
 ```
 
-打开 [本地预览](http://localhost:3000/newtab.html)。验证实际书签和扩展权限时，在 Chrome 以解压模式加载后打开新标签页。
+打开 [本地预览](http://localhost:3000/newtab.html)。验证实际书签和扩展权限时，在 Chrome 以解压模式加载后打开新标签页。核心逻辑测试可单独运行：
 
-[发布脚本](release.sh) 先校验源码并运行 `node --test tools/test-core.js` 单元测试，再递增清单版本、更新版本记录、生成并校验 ZIP，然后提交、打标签并推送 GitHub，最后同步版本记录到工作区。正式发布依赖脚本中的维护工作区路径，ZIP 由维护者上传至 Chrome 开发者后台。可先运行演练。
+```bash
+node --test tools/test-core.js
+```
+
+[发布脚本](release.sh) 先校验源码并运行单元测试，再递增清单版本、更新版本记录、生成并校验 ZIP，然后提交、打标签并推送 GitHub，最后同步版本记录到工作区。正式发布依赖脚本中的维护工作区路径，ZIP 由维护者上传至 Chrome 开发者后台。可先运行演练。
 
 ```bash
 bash release.sh 2.0.1 "修复书签筛选计数不同步
@@ -64,12 +78,12 @@ bash release.sh 2.0.1 "修复书签筛选计数不同步
 | --- | --- |
 | [`manifest.json`](manifest.json) | Manifest V3 清单、版本和权限 |
 | [`newtab.html`](newtab.html)、[`css/style.css`](css/style.css) | 页面结构、布局和样式 |
-| [`js/main.js`](js/main.js) | 搜索、语录、书签、语言与偏好存储 |
+| [`js/core.js`](js/core.js)、[`js/main.js`](js/main.js) | 可测试的纯逻辑模块与界面逻辑 |
 | [`icons/`](icons/) | 扩展图标与本地搜索引擎图标 |
 | [`store-assets/`](store-assets/) | 商店截图和宣传图，独立于扩展包 |
 | [`release.sh`](release.sh)、[`CHANGELOG.md`](CHANGELOG.md) | 发布脚本和版本记录 |
 | [`docs/`](docs/) | 商店文案、开发指南、交接提示词 |
-| [`tools/`](tools/) | 本地预览服务与 Windows 镜像同步脚本 |
+| [`tools/`](tools/) | 预览服务、单元测试与 Windows 镜像同步脚本 |
 
 ## 使用范围
 
